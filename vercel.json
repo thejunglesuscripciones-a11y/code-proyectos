@@ -1,0 +1,9 @@
+{
+  "crons": [
+    { "path": "/api/cron?tipo=recordatorio", "schedule": "0 15 * * 6" },
+    { "path": "/api/cron?tipo=cierre", "schedule": "0 14 * * 1" }
+  ],
+  "headers": [
+    { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+  ]
+}

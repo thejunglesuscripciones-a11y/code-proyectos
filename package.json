@@ -1,0 +1,11 @@
+{
+  "name": "famclub-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FAM Club: registro de entrenamientos, tablero semanal, pozo y notificaciones",
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "@supabase/supabase-js": "2.45.4",
+    "web-push": "3.6.7"
+  }
+}
