@@ -1,6 +1,13 @@
-// Configuración pública de FAM Club (estas claves pueden estar en el código: son públicas).
+// Configuración pública de FAM Club. La config web de Firebase no es secreta:
+// el acceso lo controlan las reglas de Firestore (firestore.rules).
 window.FAM_CONFIG = {
-  SUPABASE_URL: "PEGA_AQUI_TU_PROJECT_URL",
-  SUPABASE_ANON_KEY: "PEGA_AQUI_TU_ANON_KEY",
+  firebase: {
+    apiKey: "AIzaSyDY8kgGbLbl3y4MQQelj3Sm08PIs4CeTnc",
+    authDomain: "famclub-3d808.firebaseapp.com",
+    projectId: "famclub-3d808",
+    storageBucket: "famclub-3d808.firebasestorage.app",
+    messagingSenderId: "119894523336",
+    appId: "1:119894523336:web:1df62e384b238ba01e54fd"
+  },
   VAPID_PUBLIC: "BK5Zq2aCREIc34Im_iVJRYNj2F-4ClATlaBjL3Z9NR0SwuMBCrFNow1uvAfo4x5sk-FPrG1wzIm2WisuMWp3JdY"
 };

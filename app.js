@@ -44,9 +44,30 @@ function faltan(e){
 const valido = e => !e.anulado && TIPOS[e.tipo] && faltan(e).length===0;
 
 /* ---------- estado ---------- */
-let db=null, sb=null, session=null, myId=null, isAdmin=false;
+let db=null, fs=null, session=null, myId=null, isAdmin=false;
 const C = window.FAM_CONFIG || {};
-const imgUrl = p => !p ? "" : /^https?:/.test(p) ? p : `${C.SUPABASE_URL}/storage/v1/object/public/fotos/${p}`;
+/* fotos: guardadas comprimidas en la colección "fotos" (plan gratuito de Firebase) */
+const fotoCache = {};
+const PIX = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+const imgUrl = id => fotoCache[id] || PIX;
+async function hidratar(){
+  for(const img of document.querySelectorAll("img[data-fid]")){
+    const id = img.dataset.fid; if(fotoCache[id]){ img.src = fotoCache[id]; continue; }
+    if(hidratar.p[id]) continue;
+    hidratar.p[id] = fs.collection("fotos").doc(id).get().then(d=>{ if(d.exists){ fotoCache[id] = d.data().d; document.querySelectorAll(`img[data-fid="${id}"]`).forEach(i=>i.src = fotoCache[id]); } }).catch(()=>{}).finally(()=>delete hidratar.p[id]);
+  }
+}
+hidratar.p = {};
+async function aDataURL(file){
+  const url = URL.createObjectURL(file);
+  try{
+    const img = await new Promise((ok,bad)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=bad; i.src=url; });
+    const k = Math.min(1, 900/Math.max(img.width,img.height));
+    const c = document.createElement("canvas"); c.width=Math.round(img.width*k); c.height=Math.round(img.height*k);
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    return c.toDataURL("image/jpeg", 0.72);
+  } finally { URL.revokeObjectURL(url); }
+}
 let miembros=[], entrenos=[], estados={}, pedidos=[];
 let cfg = {meta:4, multa:20, pozoNombre:"", pozoMonto:0, inicio:null};
 let vista = "semana", semanaVer = weekStart(Date.now()), fotoYo = null, fotoRel = null;
@@ -108,6 +129,7 @@ function renderHead(){
   $("ringTxt").innerHTML = `${d}/${meta}<small>esta semana</small>`;
   $("regBtn").hidden = !(me || isAdmin);
   $("adminBtn").hidden = !(session && cfg && !cfg.adminId);
+  $("adminBtn").textContent = cfg.existe ? "Soy el administrador" : "Configurar el club (administrador)";
   const showJoin = !!(db && myId && !me);
   $("joinBox").hidden = !showJoin;
   if(showJoin) $("joinList").innerHTML = miembros.filter(m=>!m.uid).map(m=>`<button class="btn" type="button" data-claim="${esc(m.id)}">${esc(m.apodo)}</button>`).join("") || `<span class="muted">No hay nombres libres.</span>`;
@@ -166,7 +188,7 @@ function vMuro(){
     const mio = me && e.mid===me.id, di = !!(e.ok && myId && e.ok[myId]), f = faltan(e);
     const dat = [e.min?esc(e.min)+" min":"", e.km?esc(e.km)+" km":"", e.kcal?esc(e.kcal)+" kcal":""].filter(Boolean).join(" · ");
     return `<article class="post">
-      <div class="pair">${e.foto?`<img src="${esc(imgUrl(e.foto))}" alt="Foto de ${esc(nombre(e.mid))}" data-big="${esc(e.foto)}" loading="lazy">`:""}${e.fotoReloj?`<img src="${esc(imgUrl(e.fotoReloj))}" alt="Reloj de ${esc(nombre(e.mid))}" data-big="${esc(e.fotoReloj)}" loading="lazy">`:""}</div>
+      <div class="pair">${e.foto?`<img src="${esc(imgUrl(e.foto))}" alt="Foto de ${esc(nombre(e.mid))}" data-big="${esc(e.foto)}" data-fid="${esc(e.foto)}" style="aspect-ratio:3/4;object-fit:cover">`:""}${e.fotoReloj?`<img src="${esc(imgUrl(e.fotoReloj))}" alt="Reloj de ${esc(nombre(e.mid))}" data-big="${esc(e.fotoReloj)}" data-fid="${esc(e.fotoReloj)}" style="aspect-ratio:3/4;object-fit:cover">`:""}</div>
       <div class="pb">
         <div class="pt"><b>${esc(nombre(e.mid))}</b><span class="muted" style="font-size:13px">${esc(when(e.ts))}</span></div>
         <div class="row"><span class="pill" style="background:${t.c};color:#111">${esc(t.n)}</span>${dat?`<span class="muted">${dat}</span>`:""}${valido(e)?`<span class="pill ok">Válido</span>`:""}</div>
@@ -301,12 +323,12 @@ $("regForm").addEventListener("submit", async e=>{
   const mid = isAdmin ? $("paraR").value : yo()?.id; if(!mid) return;
   $("saveR").disabled = true; $("saveR").textContent = "Subiendo…";
   try{
-    const subir = async blob => { const path = `${myId}/${uid("f")}.jpg`; const {error} = await sb.storage.from("fotos").upload(path, blob, {contentType:"image/jpeg"}); if(error) throw error; return path; };
+    const subir = async blob => { const d = await aDataURL(blob); const ref = fs.collection("fotos").doc(); await ref.set({d, uid:myId}); fotoCache[ref.id] = d; return ref.id; };
     const [a, b] = [await subir(fotoYo), await subir(fotoRel)];
-    const d = {miembro_id:mid, tipo:$("tipoR").value, min:num($("minR").value), km:num($("kmR").value), kcal:num($("kcalR").value), nota:$("notaR").value.trim(), foto:a, foto_reloj:b, por:myId};
+    const d = {mid, tipo:$("tipoR").value, min:num($("minR").value), km:num($("kmR").value), kcal:num($("kcalR").value), nota:$("notaR").value.trim(), foto:a, fotoReloj:b, ok:{}, anulado:false, por:myId, ts:Date.now()};
     const ws = weekStart(Date.now()), antes = diasDe(mid, ws);
-    const {data, error} = await sb.from("entrenos").insert(d).select().single(); if(error) throw error;
-    const nuevo = mapE(data);
+    const ref = fs.collection("entrenos").doc(); await ref.set(d);
+    const nuevo = {id:ref.id, ...d};
     closeR();
     if(!valido(nuevo)) toast("Guardado, pero no llega al mínimo: no cuenta para la semana.");
     else { const dup = entrenos.some(x=>x.mid===mid && x.id!==nuevo.id && valido(x) && dayKey(x.ts)===dayKey(nuevo.ts)); const des = antes + (dup?0:1);
@@ -317,18 +339,18 @@ $("regForm").addEventListener("submit", async e=>{
 });
 function avisar(body){
   if(!session) return;
-  fetch("/api/notify", {method:"POST", headers:{"content-type":"application/json", authorization:"Bearer "+session.access_token}, body:JSON.stringify(body)}).catch(()=>{});
+  session.getIdToken().then(t => fetch("/api/notify", {method:"POST", headers:{"content-type":"application/json", authorization:"Bearer "+t}, body:JSON.stringify(body)})).catch(()=>{});
 }
 
 /* ---------- vincular cuenta ---------- */
 $("joinBox").addEventListener("click", async e=>{
   const b = e.target.closest("[data-claim]"); if(!b || !db || !myId) return;
   const m = miembros.find(x=>x.id===b.dataset.claim); if(!m || m.uid) return;
-  const {error} = await sb.rpc("reclamar", {mid:m.id}); if(error) setStatus("No se pudo vincular: " + error.message); else { toast(`¡Bienvenido, ${m.apodo}!`); cargar("miembros"); }
+  try{ await fs.collection("miembros").doc(m.id).update({uid:myId}); toast(`¡Bienvenido, ${m.apodo}!`); }catch(err){ setStatus("No se pudo vincular: " + err.message); }
 });
 $("joinForm").addEventListener("submit", async e=>{
   e.preventDefault(); const a = $("apodo").value.trim(); if(!a || !db || !myId) return;
-  const {error} = await sb.rpc("unirme", {nombre:a}); if(error) setStatus("No se pudo unir: " + error.message); else { toast("¡Bienvenido a FAM Club!"); cargar("miembros"); }
+  try{ await fs.collection("miembros").add({apodo:a, uid:myId, deudaInicial:0, pagadoInicial:0, unido:Date.now()}); toast("¡Bienvenido a FAM Club!"); }catch(err){ setStatus("No se pudo unir: " + err.message); }
 });
 const strip = m => { const {id, ...r} = m; return r; };
 
@@ -344,19 +366,19 @@ $("view").addEventListener("click", async e=>{
   const chk = r => { if(r && r.error) throw r.error; return r; };
   try{
     const vb = t.closest("[data-vb]");
-    if(vb && myId){ const x = entrenos.find(v=>v.id===vb.dataset.vb); const dio = !(x.ok && x.ok[myId]); chk(await sb.rpc("visto_bueno", {eid:x.id})); if(dio) avisar({tipo:"vb", id:x.id}); return cargar("entrenos"); }
+    if(vb && myId){ const x = entrenos.find(v=>v.id===vb.dataset.vb); const dio = !(x.ok && x.ok[myId]); await fs.collection("entrenos").doc(x.id).update({["ok."+myId]: dio ? true : firebase.firestore.FieldValue.delete()}); if(dio) avisar({tipo:"vb", id:x.id}); return; }
     const an = t.closest("[data-anular]");
-    if(an && isAdmin){ const x = entrenos.find(v=>v.id===an.dataset.anular); chk(await sb.from("entrenos").update({anulado:!x.anulado}).eq("id", x.id)); return cargar("entrenos"); }
+    if(an && isAdmin){ const x = entrenos.find(v=>v.id===an.dataset.anular); await fs.collection("entrenos").doc(x.id).update({anulado:!x.anulado}); return; }
     const de = t.closest("[data-del]");
-    if(de){ if(de.dataset.sure!=="1"){ de.dataset.sure="1"; de.textContent="¿Seguro?"; return; } chk(await sb.from("entrenos").delete().eq("id", de.dataset.del)); return cargar("entrenos"); }
+    if(de){ if(de.dataset.sure!=="1"){ de.dataset.sure="1"; de.textContent="¿Seguro?"; return; } await fs.collection("entrenos").doc(de.dataset.del).delete(); return; }
     const es = t.closest("[data-est]");
     if(es && isAdmin){ const ws = es.dataset.ws ? Number(es.dataset.ws) : semanaVer, k = `${ws}_${es.dataset.mid}`;
-      if(es.dataset.est) chk(await sb.from("estados").upsert({id:k, estado:es.dataset.est})); else chk(await sb.from("estados").delete().eq("id", k));
-      const p = pedidos.find(v=>v.mid===es.dataset.mid && v.ws===ws); if(p && es.dataset.est) chk(await sb.from("pedidos").delete().eq("id", p.id));
-      cargar("estados"); return cargar("pedidos"); }
+      if(es.dataset.est) await fs.collection("estados").doc(k).set({estado:es.dataset.est, ts:Date.now()}); else await fs.collection("estados").doc(k).delete();
+      const p = pedidos.find(v=>v.mid===es.dataset.mid && v.ws===ws); if(p && es.dataset.est) await fs.collection("pedidos").doc(p.id).delete();
+      return; }
     const ul = t.closest("[data-unlink]");
-    if(ul && isAdmin){ chk(await sb.from("miembros").update({user_id:null}).eq("id", ul.dataset.unlink)); return cargar("miembros"); }
-    if(t.closest("#pedirC") && yo()){ chk(await sb.from("pedidos").insert({miembro_id:yo().id, ws:weekStart(Date.now())})); toast("Comodín pedido. El administrador lo revisará."); return cargar("pedidos"); }
+    if(ul && isAdmin){ await fs.collection("miembros").doc(ul.dataset.unlink).update({uid:null}); return; }
+    if(t.closest("#pedirC") && yo()){ await fs.collection("pedidos").add({mid:yo().id, ws:weekStart(Date.now()), uid:myId, ts:Date.now()}); toast("Comodín pedido. El administrador lo revisará."); return; }
   }catch(err){ console.error(err); setStatus("No se pudo guardar: " + (err.message||"revisa tu conexión")); }
 });
 $("view").addEventListener("submit", async e=>{
@@ -364,45 +386,62 @@ $("view").addEventListener("submit", async e=>{
   const f = e.target;
   const chk = r => { if(r && r.error) throw r.error; return r; };
   try{
-    if(f.id==="cfgForm") chk(await sb.from("config").update({meta:Number($("cMeta").value), multa:num($("cMulta").value)||20, pozo_nombre:$("cPozoN").value.trim(), pozo_monto:num($("cPozoM").value)||0, inicio: inicioClub()}).eq("id", 1));
-    if(f.id==="addMem"){ const n = $("newName").value.trim(); if(!n) return; chk(await sb.from("miembros").insert({apodo:n, deuda_inicial:num($("newDebt").value)||0})); }
-    if(f.dataset.mem){ const m = miembros.find(x=>x.id===f.dataset.mem); chk(await sb.from("miembros").update({apodo:f.apodo.value.trim()||m.apodo, deuda_inicial:num(f.deuda.value)||0}).eq("id", m.id)); }
-    if(f.dataset.abono){ const m = miembros.find(x=>x.id===f.dataset.abono), v = num(f.v.value); if(!v) return; chk(await sb.from("miembros").update({pagado_inicial:(num(m.pagadoInicial)||0)+v}).eq("id", m.id)); }
-    toast("Guardado"); cargar("config"); cargar("miembros");
+    const M = fs.collection("miembros");
+    if(f.id==="cfgForm") await fs.collection("config").doc("club").update({meta:Number($("cMeta").value), multa:num($("cMulta").value)||20, pozoNombre:$("cPozoN").value.trim(), pozoMonto:num($("cPozoM").value)||0, inicio: inicioClub()});
+    if(f.id==="addMem"){ const n = $("newName").value.trim(); if(!n) return; await M.add({apodo:n, deudaInicial:num($("newDebt").value)||0, pagadoInicial:0, uid:null, unido:Date.now()}); }
+    if(f.dataset.mem){ const m = miembros.find(x=>x.id===f.dataset.mem); await M.doc(m.id).update({apodo:f.apodo.value.trim()||m.apodo, deudaInicial:num(f.deuda.value)||0}); }
+    if(f.dataset.abono){ const m = miembros.find(x=>x.id===f.dataset.abono), v = num(f.v.value); if(!v) return; await M.doc(m.id).update({pagadoInicial:(num(m.pagadoInicial)||0)+v}); }
+    toast("Guardado");
   }catch(err){ console.error(err); setStatus("No se pudo guardar: " + (err.message||"")); }
 });
 
 /* ---------- arranque ---------- */
 { const V = ["semana","muro","pozo","ranking","reglas"], h = location.hash.slice(1); let v = V.includes(h) ? h : null; if(!v){ try{ v = localStorage.getItem("vista"); }catch(_){} } if(V.includes(v)) vista = v; }
 render();
-/* ---------- datos (Supabase) ---------- */
-const mapM = r => ({id:r.id, apodo:r.apodo, deudaInicial:r.deuda_inicial, pagadoInicial:r.pagado_inicial, uid:r.user_id, unido:Date.parse(r.unido)});
-const mapE = r => ({id:r.id, mid:r.miembro_id, tipo:r.tipo, min:r.min ?? "", km:r.km ?? "", kcal:r.kcal ?? "", nota:r.nota, foto:r.foto, fotoReloj:r.foto_reloj, ok:r.ok||{}, anulado:r.anulado, por:r.por, ts:Date.parse(r.creado)});
-const TABLAS = {
-  miembros: async () => { const {data} = await sb.from("miembros").select("*").order("unido"); if(data) miembros = data.map(mapM); },
-  entrenos: async () => { const {data} = await sb.from("entrenos").select("*").order("creado", {ascending:false}).limit(2000); if(data) entrenos = data.map(mapE); },
-  estados: async () => { const {data} = await sb.from("estados").select("*"); if(data){ estados = {}; data.forEach(x=>estados[x.id] = x); } },
-  pedidos: async () => { const {data} = await sb.from("pedidos").select("*"); if(data) pedidos = data.map(r=>({id:r.id, mid:r.miembro_id, ws:Number(r.ws)})); },
-  config: async () => { const {data} = await sb.from("config").select("*").eq("id", 1).maybeSingle();
-    if(data){ cfg = {meta:data.meta, multa:Number(data.multa), pozoNombre:data.pozo_nombre||"", pozoMonto:Number(data.pozo_monto)||0, inicio:data.inicio ? Number(data.inicio) : null, adminId:data.admin_id}; isAdmin = !!myId && data.admin_id === myId; } }
-};
-const pend = {};
-function cargar(t){ clearTimeout(pend[t]); pend[t] = setTimeout(async ()=>{ try{ await TABLAS[t](); render(); }catch(err){ console.error(err); } }, 120); }
-async function cargarTodo(){ await Promise.all(Object.values(TABLAS).map(f=>f())); render(); }
+/* ---------- datos (Firestore, en tiempo real) ---------- */
+function cargar(){}   // con onSnapshot todo se actualiza solo
+let subsFS = [];
+function escuchar(){
+  const err = e => { console.error(e); setStatus("Se perdió la conexión. Recarga la página."); };
+  const on = (q, fn) => subsFS.push(q.onSnapshot(s => { fn(s); setStatus(""); render(); hidratar(); }, err));
+  on(fs.collection("miembros"), s => miembros = s.docs.map(d=>({id:d.id, ...d.data()})).sort((a,b)=>(a.unido||0)-(b.unido||0)));
+  on(fs.collection("entrenos").orderBy("ts","desc").limit(2000), s => entrenos = s.docs.map(d=>({id:d.id, ...d.data()})));
+  on(fs.collection("estados"), s => { estados = {}; s.docs.forEach(d => estados[d.id] = {id:d.id, ...d.data()}); });
+  on(fs.collection("pedidos"), s => pedidos = s.docs.map(d=>({id:d.id, ...d.data()})));
+  subsFS.push(fs.collection("config").doc("club").onSnapshot(d => {
+    const x = d.exists ? d.data() : {};
+    cfg = {meta:x.meta||4, multa:Number(x.multa)||20, pozoNombre:x.pozoNombre||"", pozoMonto:Number(x.pozoMonto)||0, inicio:x.inicio||null, adminId:x.adminUid||null, existe:d.exists};
+    isAdmin = !!myId && x.adminUid === myId; render();
+  }, err));
+}
+const MIEMBROS_INICIALES = [["Franco",360],["Antonio",300],["Apa",20],["Bryan",190],["Iván Ramírez",140],["Joaquín",40]];
 
 /* ---------- sesión ---------- */
 let modoAlta = false;
-$("aSwitch").onclick = () => { modoAlta = !modoAlta; $("authTitle").textContent = modoAlta ? "Crea tu cuenta" : "Entra al club"; $("aGo").textContent = modoAlta ? "Crear cuenta" : "Entrar"; $("aSwitch").textContent = modoAlta ? "Ya tengo cuenta" : "Crear cuenta"; $("aPass").autocomplete = modoAlta ? "new-password" : "current-password"; $("aMsg").textContent = ""; };
+$("aSwitch").onclick = () => { modoAlta = !modoAlta; $("authTitle").textContent = modoAlta ? "Crea tu cuenta" : "Entra al club"; $("aGo").textContent = modoAlta ? "Crear cuenta" : "Entrar"; $("aSwitch").textContent = modoAlta ? "Ya tengo cuenta" : "Crear cuenta con correo"; $("aPass").autocomplete = modoAlta ? "new-password" : "current-password"; $("aMsg").textContent = ""; };
 $("authForm").addEventListener("submit", async e=>{
   e.preventDefault(); $("aGo").disabled = true; $("aMsg").textContent = "";
-  const email = $("aEmail").value.trim(), password = $("aPass").value;
-  const r = modoAlta ? await sb.auth.signUp({email, password}) : await sb.auth.signInWithPassword({email, password});
-  $("aGo").disabled = false;
-  if(r.error){ $("aMsg").textContent = r.error.message.includes("Invalid login") ? "Correo o contraseña incorrectos." : r.error.message; return; }
-  if(modoAlta && !r.data.session) $("aMsg").textContent = "Te enviamos un correo para confirmar tu cuenta. Confírmala y vuelve a entrar.";
+  const email = $("aEmail").value.trim(), password = $("aPass").value, A = firebase.auth();
+  try{ modoAlta ? await A.createUserWithEmailAndPassword(email, password) : await A.signInWithEmailAndPassword(email, password); }
+  catch(err){ const c = err.code||""; $("aMsg").textContent = c.includes("invalid") || c.includes("wrong") || c.includes("not-found") ? "Correo o contraseña incorrectos." : c.includes("email-already") ? "Ese correo ya tiene cuenta: usa Entrar." : c.includes("weak") ? "La contraseña debe tener al menos 6 caracteres." : err.message; }
+  finally{ $("aGo").disabled = false; }
 });
-$("logoutBtn").onclick = () => sb.auth.signOut();
-$("adminBtn").onclick = async () => { const {data, error} = await sb.rpc("ser_admin"); if(error || !data) setStatus("Ya hay un administrador."); else { toast("Ahora eres el administrador"); cargar("config"); } };
+$("aGoogle").onclick = async () => {
+  try{ await firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()); }
+  catch(err){ if(!/popup-closed|cancelled/.test(err.code||"")) $("aMsg").textContent = "No se pudo entrar con Google. Prueba con correo y contraseña."; }
+};
+$("logoutBtn").onclick = () => firebase.auth().signOut();
+$("adminBtn").onclick = async () => {
+  try{
+    const ref = fs.collection("config").doc("club");
+    if(!cfg.existe){
+      await ref.set({meta:4, multa:20, pozoNombre:"", pozoMonto:0, inicio:1798434000000, adminUid:myId});
+      const b = fs.batch(); MIEMBROS_INICIALES.forEach(([apodo, deuda], i) => b.set(fs.collection("miembros").doc(), {apodo, deudaInicial:deuda, pagadoInicial:0, uid:null, unido:1798434000000 + i}));
+      await b.commit();
+      toast("Club configurado. Ahora toca tu nombre.");
+    } else { await ref.update({adminUid:myId}); toast("Ahora eres el administrador"); }
+  }catch(err){ console.error(err); setStatus("Ya hay un administrador."); }
+};
 
 /* ---------- notificaciones ---------- */
 const b64 = s => { const p = "=".repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g,"+").replace(/_/g,"/")); return Uint8Array.from([...r].map(c=>c.charCodeAt(0))); };
@@ -420,7 +459,8 @@ $("notifBtn").onclick = async () => {
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64(C.VAPID_PUBLIC)});
     const j = sub.toJSON();
-    const {error} = await sb.from("push_subs").upsert({endpoint:j.endpoint, user_id:myId, sub:j}); if(error) throw error;
+    const sid = btoa(j.endpoint).replace(/[^a-zA-Z0-9]/g,"").slice(-60);
+    await fs.collection("subs").doc(sid).set({uid:myId, sub:j, ts:Date.now()});
     toast("Notificaciones activadas"); estadoNotif();
   }catch(err){ console.error(err); setStatus("No se pudieron activar las notificaciones."); }
 };
@@ -428,20 +468,17 @@ if("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catc
 
 /* ---------- arranque ---------- */
 (async ()=>{
-  if(!window.supabase || !C.SUPABASE_URL || C.SUPABASE_URL.includes("PEGA")){ setStatus("Falta configurar Supabase en config.js."); $("view").innerHTML = `<div class="empty">La app aún no está conectada a su base de datos.</div>`; return; }
-  sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
-  let canal = null;
-  async function entrar(s){
-    session = s; myId = s?.user?.id || null; db = s ? sb : null;
-    $("authForm").hidden = !!s; $("headActs").hidden = !s;
-    if(!s){ if(canal){ sb.removeChannel(canal); canal = null; } miembros = []; entrenos = []; isAdmin = false; $("view").innerHTML = ""; renderHead(); $("me").textContent = "Inicia sesión para entrar"; $("regBtn").hidden = true; return; }
-    setStatus("Cargando…"); await cargarTodo(); setStatus("");
-    if(!canal){ canal = sb.channel("club"); for(const t of Object.keys(TABLAS)) canal.on("postgres_changes", {event:"*", schema:"public", table:t}, ()=>cargar(t)); canal.subscribe(); }
-    estadoNotif();
+  if(!window.firebase || !C.firebase){ setStatus("Falta la configuración de Firebase."); return; }
+  firebase.initializeApp(C.firebase);
+  fs = firebase.firestore();
+  try{ await fs.enablePersistence({synchronizeTabs:true}); }catch(_){}
+  firebase.auth().onAuthStateChanged(async u => {
+    session = u; myId = u?.uid || null; db = u ? fs : null;
+    $("authForm").hidden = !!u; $("headActs").hidden = !u;
+    subsFS.forEach(f=>f()); subsFS = [];
+    if(!u){ miembros = []; entrenos = []; isAdmin = false; $("view").innerHTML = ""; renderHead(); $("me").textContent = "Inicia sesión para entrar"; $("regBtn").hidden = true; $("joinBox").hidden = true; return; }
+    setStatus("Cargando…"); escuchar(); estadoNotif();
     $("iosHint").hidden = !(esIOS && !instalada);
-  }
-  const {data} = await sb.auth.getSession(); await entrar(data.session);
-  sb.auth.onAuthStateChange((ev, s) => { if(ev === "SIGNED_IN" || ev === "SIGNED_OUT") entrar(s); else session = s; });
-  document.addEventListener("visibilitychange", () => { if(!document.hidden && session) cargarTodo(); });
+  });
 })();
 }
