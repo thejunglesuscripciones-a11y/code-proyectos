@@ -98,12 +98,12 @@ label.f input,label.f select,label.f textarea{font-size:16px;font-weight:500;col
   <form class="card" id="authForm" hidden>
     <h2 id="authTitle">Entra al club</h2>
     <button class="btn red" type="button" id="aGoogle">Entrar con Google</button>
-    <p class="muted" style="margin:0;font-size:13px;text-align:center">o con correo y contraseña</p>
-    <label class="f" for="aEmail">Correo<input id="aEmail" type="email" autocomplete="email" required></label>
-    <label class="f" for="aPass">Contraseña<input id="aPass" type="password" autocomplete="current-password" minlength="6" required></label>
-    <div class="row">
-      <button class="btn" type="submit" id="aGo">Entrar</button>
-      <button class="btn" type="button" id="aSwitch">Crear cuenta con correo</button>
+    <p class="muted" style="margin:0;font-size:14px">Entra con la cuenta de Google de tu correo autorizado. Si tu correo no es Gmail, debe estar asociado a una cuenta de Google.</p>
+    <div hidden>
+      <input id="aEmail" type="email" autocomplete="off" tabindex="-1">
+      <input id="aPass" type="password" autocomplete="off" tabindex="-1">
+      <button type="button" id="aGo" tabindex="-1"></button>
+      <button type="button" id="aSwitch" tabindex="-1"></button>
     </div>
     <p id="aMsg" class="muted" style="margin:0;font-size:14px"></p>
   </form>
