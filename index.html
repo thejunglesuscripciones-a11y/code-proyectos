@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0A0A0A">
+<meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="FAM Club">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -12,209 +13,341 @@
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <title>FAM Club</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600&family=Oswald:wght@500;700&display=swap">
 <style>
-/* FAM Club: negro, dorado y blanco, como su guía de requerimientos; titulares condensados */
-:root{--bg:#0A0A0A;--s1:#141414;--s2:#1F1F1F;--ink:#F2EFE8;--muted:#9E9A92;--line:#3A3122;--acc:#D6AE5B;--on-acc:#1A1408;--red:#FF4D5E;--ok:#3DDC84;--gold:#D6AE5B;--r:14px}
-*{box-sizing:border-box;min-width:0}
+/* Tokens: ver MOBILE-DESIGN.md */
+:root{
+  --bg:#000;--surface:#121110;--raise:#1C1A17;--hair:#2A2620;
+  --ink:#EDE9E0;--muted:#8F887C;--gold:#C9A24E;--on-gold:#1A1406;--ok:#5FBF84;--debt:#E5484D;
+  --t-note:13px;--t-body:16px;--t-title:22px;--t-num:44px;--t-hero:64px;
+  --r-ctl:8px;--r-card:12px;--pad:20px;
+  --top:env(safe-area-inset-top);--bot:env(safe-area-inset-bottom);
+  --tabh:64px;
+}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Archivo",system-ui,sans-serif;color-scheme:dark;overflow-x:clip}
-h1,h2,h3{margin:0;line-height:1.02;font-family:"Oswald","Arial Narrow",sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:.01em}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 var(--t-body)/1.45 "Archivo",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color-scheme:dark;overflow-x:clip}
+h1,h2,h3,p{margin:0}
+.num,.disp{font-family:"Oswald","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.01em}
 button,input,select,textarea{font:inherit;color:inherit}
-button{cursor:pointer}
-:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.wrap{max-width:820px;margin:0 auto;padding:0 16px}
+button{cursor:pointer;background:none;border:0;padding:0}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .muted{color:var(--muted)}
+.note{font-size:var(--t-note);color:var(--muted)}
+svg.i{width:22px;height:22px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.press{transition:transform .12s ease}
+.press:active{transform:scale(.97)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* barra superior */
+.top{position:sticky;top:0;z-index:5;background:rgb(0 0 0/.92);backdrop-filter:saturate(1.2);padding:calc(var(--top) + 10px) var(--pad) 10px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--hair)}
+.mark{font:700 22px/1 "Oswald",sans-serif;letter-spacing:.04em}
+.mark b{color:var(--gold);font-weight:700}
+#me{font-size:var(--t-note);color:var(--muted);margin-left:auto;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#acctBtn{width:44px;height:44px;border-radius:50%;background:var(--raise);display:grid;place-items:center;font:700 18px "Oswald",sans-serif;color:var(--gold);flex:none}
+
+main{padding:16px var(--pad) calc(var(--tabh) + var(--bot) + 32px);max-width:640px;margin:0 auto;display:grid;gap:24px}
+#status:empty{display:none}
+#status{font-size:var(--t-note);color:var(--muted)}
+#view{display:grid;gap:28px}
+
+/* botones */
+.btn{min-height:44px;padding:0 16px;border-radius:var(--r-ctl);background:var(--raise);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.gold{background:var(--gold);color:var(--on-gold)}
+.btn.ghost{background:none;border:1px solid var(--hair)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.btn.wide{width:100%;min-height:52px;font-size:var(--t-body)}
+.btn[disabled]{opacity:.45;cursor:default}
+.link{color:var(--gold);font-weight:600;min-height:44px;display:inline-flex;align-items:center;gap:6px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+/* avisos y bloques informativos: superficie plana, no tarjeta flotante */
+.notice{background:var(--surface);border-radius:var(--r-card);padding:16px;display:grid;gap:12px}
+.notice h2{font-size:var(--t-body);font-weight:600;display:flex;gap:10px;align-items:center}
+.notice h2 svg{color:var(--gold)}
+.notice ol{margin:0;padding-left:20px;display:grid;gap:6px;font-size:var(--t-body)}
+
+/* acceso */
+.auth{min-height:calc(100dvh - 220px);display:grid;align-content:center;gap:16px;text-align:left}
+.auth h1{font:700 clamp(56px,18vw,88px)/.9 "Oswald",sans-serif;letter-spacing:.01em}
+.auth h1 b{color:var(--gold)}
+.auth p{color:var(--muted);max-width:34ch}
+
+/* semana: héroe + pizarra */
+.hero{display:grid;gap:12px}
+.hero-top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.hero .big{font:700 var(--t-hero)/.9 "Oswald",sans-serif;font-variant-numeric:tabular-nums}
+.hero .big small{font-size:var(--t-title);color:var(--muted);font-weight:500;margin-left:6px}
+.segs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
+.segs i{height:10px;border-radius:3px;background:var(--raise)}
+.segs i.on{background:var(--gold)}
+.segs.done i.on{background:var(--ok)}
+.wk{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.wk .lbl{text-align:center}
+.wk .lbl b{display:block;font-weight:600}
+.iconbtn{width:44px;height:44px;border-radius:var(--r-ctl);display:grid;place-items:center;color:var(--ink)}
+.iconbtn[disabled]{opacity:.3}
+
+.board{display:grid}
+.bhead,.brow{display:grid;grid-template-columns:minmax(72px,1.3fr) repeat(7,minmax(0,1fr)) 44px;gap:4px;align-items:center}
+.bhead{padding-bottom:6px;font-size:var(--t-note);color:var(--muted);text-align:center}
+.bhead span:first-child{text-align:left}
+.brow{padding:10px 0;border-top:1px solid var(--hair)}
+.brow .who{font:500 17px/1.1 "Oswald",sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brow .who small{display:block;font:400 12px "Archivo",system-ui,sans-serif;color:var(--muted);margin-top:2px}
+.brow .who small.debt{color:var(--debt)}
+.brow .who small.okc{color:var(--ok)}
+.brow .who small.gold{color:var(--gold)}
+.c{aspect-ratio:1;border-radius:6px;background:var(--raise);max-width:36px;width:100%;justify-self:center}
+.c.on{background:var(--gold)}
+.c.today{box-shadow:inset 0 0 0 2px var(--ink)}
+.brow .tot{font:700 26px/1 "Oswald",sans-serif;text-align:right;font-variant-numeric:tabular-nums}
+.brow.ok .tot{color:var(--ok)}
+.brow.me .who{color:var(--gold)}
+.adm{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;padding-top:8px}
+.skel .c,.skel .who,.skel .tot{background:var(--raise);color:transparent;border-radius:6px}
+
+/* muro */
+.feed{display:grid;gap:16px}
+.post{background:var(--surface);border-radius:var(--r-card);overflow:hidden}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:var(--bg)}
+.pair img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block;background:var(--raise)}
+.pb{padding:12px 16px 14px;display:grid;gap:8px}
+.ph1{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.ph1 b{font:500 19px/1.1 "Oswald",sans-serif}
+.act{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:var(--t-body)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--c,var(--gold));flex:none}
+.bad{color:var(--debt);font-size:14px}
+.vb{min-height:44px;padding:0 14px;border-radius:var(--r-ctl);background:var(--raise);font-weight:600;display:inline-flex;align-items:center;gap:8px}
+.pb>.row{flex-wrap:nowrap}
+.vb[aria-pressed=true]{background:var(--gold);color:var(--on-gold)}
+.empty{min-height:50dvh;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;padding:24px}
+.empty svg.i{width:40px;height:40px;color:var(--gold)}
+.empty p{color:var(--muted);max-width:28ch}
+
+/* pozo */
+.pot .big{font:700 var(--t-hero)/.9 "Oswald",sans-serif;font-variant-numeric:tabular-nums}
+.bar{height:8px;border-radius:4px;background:var(--raise);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--gold)}
+.sec{display:grid;gap:4px}
+.sec>h2{font:500 var(--t-title)/1.1 "Oswald",sans-serif;margin-bottom:8px}
+.line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--hair)}
+.line .amt{font:700 24px/1 "Oswald",sans-serif;text-align:right;font-variant-numeric:tabular-nums}
+.line .amt.debt{color:var(--debt)}
+.line .amt.okc{color:var(--ok)}
+.line .sub{grid-column:1/-1}
+.line .sub summary::-webkit-details-marker{display:none}
+label.f{display:grid;gap:6px;font-size:14px;color:var(--muted)}
+label.f input,label.f select,label.f textarea,.inp{font-size:16px;color:var(--ink);background:var(--raise);border:1px solid transparent;border-radius:var(--r-ctl);padding:0 12px;min-height:48px;width:100%}
+label.f input:focus,.inp:focus{border-color:var(--gold);outline:0}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.memf{display:grid;gap:10px;padding:16px 0;border-top:1px solid var(--hair)}
+
+/* ranking */
+.rk{display:grid;grid-template-columns:32px minmax(0,1fr) repeat(3,52px);gap:8px;align-items:center;padding:12px 0;border-top:1px solid var(--hair)}
+.rk.h{border-top:0;padding:0 0 6px;font-size:var(--t-note);color:var(--muted)}
+.rk .pos{font:700 22px "Oswald",sans-serif;color:var(--muted)}
+.rk .pos.first{color:var(--gold)}
+.rk .nm{font:500 18px "Oswald",sans-serif}
+.rk .n{font:700 20px "Oswald",sans-serif;text-align:right;font-variant-numeric:tabular-nums}
+.rk.h span{text-align:right}.rk.h span:nth-child(2){text-align:left}
+.medals{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;margin-top:8px}
+.medal{display:grid;justify-items:center;gap:4px;text-align:center;font-size:11px;line-height:1.2;color:var(--muted)}
+.medal i{width:44px;height:44px;border-radius:50%;border:2px solid var(--hair);display:grid;place-items:center;font:700 13px "Oswald",sans-serif;font-style:normal;color:var(--muted)}
+.medal.on{color:var(--ink)}
+.medal.on i{border-color:var(--gold);background:var(--gold);color:var(--on-gold)}
+details.mm{border-top:1px solid var(--hair);padding:12px 0}
+details.mm summary{list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:44px;cursor:pointer}
+details.mm summary::-webkit-details-marker{display:none}
+details.mm summary b{font:500 18px "Oswald",sans-serif}
+
+/* reglas */
+.req{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:14px 0;border-top:1px solid var(--hair)}
+.req .t{display:flex;align-items:center;gap:10px;font:500 19px "Oswald",sans-serif}
+.req .mn{font:700 22px "Oswald",sans-serif;color:var(--gold);text-align:right}
+.req .d{grid-column:1/-1;font-size:14px;color:var(--muted)}
+.rules{margin:0;padding-left:20px;display:grid;gap:10px}
+
+/* barra inferior */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:rgb(0 0 0/.96);border-top:1px solid var(--hair);padding:6px 8px calc(6px + var(--bot));display:grid;grid-template-columns:repeat(5,1fr);align-items:center}
+nav.tabs button{min-height:52px;display:grid;justify-items:center;align-content:center;gap:2px;font-size:11px;color:var(--muted)}
+nav.tabs button[aria-selected=true]{color:var(--ink)}
+nav.tabs button[aria-selected=true] svg{color:var(--gold)}
+#regBtn{width:56px;height:56px;border-radius:999px;background:var(--gold);color:var(--on-gold);display:grid;place-items:center;justify-self:center;margin-top:-18px;box-shadow:0 0 0 6px var(--bg)}
+#regBtn svg{width:26px;height:26px;stroke-width:2.4}
+#regBtn[disabled]{background:var(--raise);color:var(--muted)}
+
+/* hojas */
+.sheet{position:fixed;inset:0;z-index:10;background:var(--bg);display:grid;grid-template-rows:auto 1fr auto;animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+.sh-top{display:flex;align-items:center;justify-content:space-between;padding:calc(var(--top) + 8px) 12px 8px var(--pad);border-bottom:1px solid var(--hair)}
+.sh-top h2{font:500 var(--t-title) "Oswald",sans-serif}
+.sh-body{overflow:auto;padding:20px var(--pad) 24px;display:grid;gap:20px;align-content:start;max-width:640px;width:100%;margin:0 auto}
+.sh-foot{padding:12px var(--pad) calc(12px + var(--bot));border-top:1px solid var(--hair);max-width:640px;width:100%;margin:0 auto}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chip{min-height:64px;border-radius:var(--r-ctl);background:var(--raise);display:grid;align-content:center;justify-items:start;padding:8px 12px;gap:2px;text-align:left;border:1px solid transparent}
+.chip b{font-weight:600;font-size:var(--t-body)}
+.chip span{font-size:12px;color:var(--muted)}
+.chip[aria-pressed=true]{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,var(--raise))}
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.shot{aspect-ratio:3/4;border-radius:var(--r-card);background:var(--raise);border:1px dashed var(--hair);display:grid;place-content:center;justify-items:center;gap:8px;overflow:hidden;color:var(--muted);font-size:14px;text-align:center;cursor:pointer;position:relative}
+.shot svg.i{width:30px;height:30px;color:var(--gold)}
+.shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#reqR{font-size:14px;color:var(--muted)}
+#reqR.okc{color:var(--ok)}
+.menu{display:grid}
+.menu>*{display:flex;align-items:center;gap:14px;min-height:56px;border-top:1px solid var(--hair);text-align:left;width:100%}
+.menu>*:first-child{border-top:0}
+.menu svg.i{color:var(--muted)}
+.menu .danger{color:var(--debt)}
+.menu .danger svg{color:var(--debt)}
+
+/* celebración */
+#cele{position:fixed;inset:0;z-index:11;background:rgb(0 0 0/.94);display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;padding:24px}
+#cele .medal-big{width:132px;height:132px;border-radius:50%;background:var(--gold);color:var(--on-gold);display:grid;place-items:center;font:700 44px/1 "Oswald",sans-serif;animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
+#cele h2{font:700 var(--t-num)/1 "Oswald",sans-serif}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+
+#big{position:fixed;inset:0;background:rgb(0 0 0/.94);display:grid;place-items:center;padding:16px;z-index:12}
+#big img{max-width:100%;max-height:88vh;border-radius:var(--r-card)}
+#toast{position:fixed;left:50%;bottom:calc(var(--tabh) + var(--bot) + 16px);transform:translateX(-50%);z-index:13;background:var(--ink);color:var(--bg);border-radius:var(--r-ctl);padding:12px 16px;font-weight:600;max-width:calc(100% - 40px);text-align:center}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-feed" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="m3.5 16 5-5 4 4 3-3 5 5"/><circle cx="15.5" cy="8.5" r="1.5"/></symbol>
+  <symbol id="i-pot" viewBox="0 0 24 24"><path d="M4 9h16l-1.5 9.5a2 2 0 0 1-2 1.5h-9a2 2 0 0 1-2-1.5z"/><path d="M8 9V7a4 4 0 0 1 8 0v2"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3M12 13v4M9 20h6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-l" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="i-r" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-belloff" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 9.5-4.9M18 11v5l1.5 2H8M10 20.5a2 2 0 0 0 4 0M4 4l16 16"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4.5h10a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="14" r="4"/><path d="m11 11 8-8M16 6l2 2M14 8l2 2"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  <symbol id="i-watch" viewBox="0 0 24 24"><rect x="6" y="6.5" width="12" height="11" rx="3"/><path d="M9 6.5 9.5 3h5l.5 3.5M9 17.5l.5 3.5h5l.5-3.5M12 9.5v2.5l1.5 1.5"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M6 12v7h12v-7"/></symbol>
+  <symbol id="i-google" viewBox="0 0 24 24"><path d="M20 12.2c0-.6-.1-1.2-.2-1.7H12v3.3h4.5a3.9 3.9 0 0 1-1.7 2.5v2h2.7c1.6-1.5 2.5-3.6 2.5-6.1z"/><path d="M12 20.5c2.3 0 4.2-.8 5.5-2.1l-2.7-2a5 5 0 0 1-7.5-2.7H4.5v2.1a8.5 8.5 0 0 0 7.5 4.7zM7.3 13.7a5 5 0 0 1 0-3.4V8.2H4.5a8.5 8.5 0 0 0 0 7.6zM12 6.9c1.3 0 2.4.4 3.3 1.3l2.4-2.4A8.5 8.5 0 0 0 4.5 8.2l2.8 2.1A5 5 0 0 1 12 6.9z"/></symbol>
+</svg>
 
-<style>
-header{border-bottom:1px solid var(--line);background:radial-gradient(120% 140% at 100% 0,#2b2210 0,var(--bg) 62%)}
-header .wrap{padding-block:calc(22px + env(safe-area-inset-top)) 18px;display:grid;gap:14px}
-.logo{font-size:clamp(52px,15vw,96px);line-height:.88}
-.logo span{color:var(--acc)}
-.tag{font-weight:700;text-transform:uppercase;font-size:13px;color:var(--acc);letter-spacing:.2em}
-.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:end}
-.ring{width:108px;height:108px;position:relative}
-.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
-.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:30px;font-weight:900;text-align:center;line-height:1}
-.ring b small{display:block;font-size:11px;font-weight:600;color:var(--muted)}
-#me{font-weight:700}
-#regBtn{background:var(--acc);color:var(--on-acc);border:0;border-radius:999px;padding:15px 22px;font-weight:800;font-size:17px;min-height:52px;text-transform:uppercase;justify-self:start}
-#status{font-size:13px;color:var(--muted)}
-nav{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
-nav button{flex:none;border:1px solid var(--line);background:var(--s1);border-radius:999px;padding:9px 15px;font-weight:700;min-height:42px}
-nav button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-</style>
-<header>
-  <div class="wrap">
-    <div class="hero">
-      <div>
-        <div class="tag">Disciplina · constancia · resultados</div>
-        <h1 class="logo">FAM <span>Club</span></h1>
-        <div id="me" class="muted">Conectando…</div>
-      </div>
-      <div class="ring" aria-label="Tus días esta semana">
-        <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" fill="none" stroke="#2E2E33" stroke-width="3.2"/><circle id="ringArc" cx="18" cy="18" r="15.5" fill="none" stroke="#D6AE5B" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="0 100" pathLength="100"/></svg>
-        <b id="ringTxt">0/4<small>esta semana</small></b>
-      </div>
-    </div>
-    <button id="regBtn" type="button">+ Registrar entrenamiento</button>
-    <span id="status"></span>
-    <div class="row" id="headActs" hidden><button class="btn sm" type="button" id="notifBtn">Activar notificaciones</button><button class="btn sm" type="button" id="adminBtn" hidden>Soy el administrador</button><button class="btn sm" type="button" id="logoutBtn">Salir</button></div>
-    <div id="notifInvite" class="card" hidden style="border-color:var(--gold)">
-      <b style="font-family:Oswald,sans-serif;font-size:18px;letter-spacing:.5px">🔔 Activa los avisos</b>
-      <span class="muted" style="font-size:14px">Te avisamos cuando alguien del club entrena, cuando te dan visto bueno y el sábado si te faltan días. Puedes apagarlos cuando quieras con el botón de arriba.</span>
-      <div class="row"><button class="btn" type="button" id="notifSi" style="background:var(--gold);color:var(--on-acc);border-color:var(--gold)">Activar avisos</button><button class="btn" type="button" id="notifNo">Ahora no</button></div>
-    </div>
-    <p id="iosHint" hidden></p>
-    <div id="instalar" class="card" hidden style="border-color:var(--gold)">
-      <b style="font-family:Oswald,sans-serif;font-size:18px;letter-spacing:.5px">📲 Ten FAM Club como app</b>
-      <div id="instAndroid" hidden><span class="muted" style="font-size:14px">Instálala y te queda el ícono en el celular, se abre a pantalla completa y te llegan los avisos.</span></div>
-      <ol id="instIOS" hidden style="margin:0;padding-left:20px;display:grid;gap:6px;font-size:14px">
-        <li>Ábrela en <b>Safari</b> (si estás en WhatsApp: toca ⋯ → <b>Abrir en Safari</b>).</li>
-        <li>Toca el botón <b>Compartir</b> <span aria-hidden="true">⬆️</span> abajo.</li>
-        <li>Elige <b>Agregar a inicio</b> y luego <b>Agregar</b>.</li>
-        <li>Abre FAM Club desde el ícono nuevo y entra con Google.</li>
-      </ol>
-      <div class="row"><button class="btn" type="button" id="instBtn" hidden style="background:var(--gold);color:var(--on-acc);border-color:var(--gold)">Instalar app</button><button class="btn" type="button" id="instNo">Ahora no</button></div>
-    </div>
-    <nav role="tablist" aria-label="Secciones">
-      <button role="tab" data-v="semana" aria-selected="true">Semana</button>
-      <button role="tab" data-v="muro" aria-selected="false">Muro</button>
-      <button role="tab" data-v="pozo" aria-selected="false">Pozo</button>
-      <button role="tab" data-v="ranking" aria-selected="false">Ranking</button>
-      <button role="tab" data-v="reglas" aria-selected="false">Reglas</button>
-    </nav>
-  </div>
+<header class="top">
+  <span class="mark">FAM <b>CLUB</b></span>
+  <span id="me">Conectando</span>
+  <button id="acctBtn" type="button" class="press" aria-label="Tu cuenta" hidden>J</button>
 </header>
 
-<style>
-main .wrap{padding-block:18px 80px;display:grid;gap:16px}
-.card{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:12px}
-.card h2{font-size:26px;text-transform:uppercase}
-.btn{border:1px solid var(--line);background:var(--s2);border-radius:999px;padding:10px 16px;min-height:44px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:6px}
-.btn.red{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
-.btn.sm{padding:6px 12px;min-height:38px;font-size:14px}
-.btn[disabled]{opacity:.5;cursor:default}
-label.f{display:grid;gap:5px;font-size:13px;font-weight:700;color:var(--muted)}
-label.f input,label.f select,label.f textarea{font-size:16px;font-weight:500;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px;min-height:46px;width:100%}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
-.pick{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;align-items:center}
-.ph{width:110px;height:110px;border-radius:12px;background:var(--s2);border:1px dashed var(--line);display:grid;place-items:center;overflow:hidden;color:var(--muted);font-size:13px;text-align:center}
-.ph img{width:100%;height:100%;object-fit:cover}
-.empty{border:1px dashed var(--line);border-radius:var(--r);padding:22px;text-align:center;color:var(--muted)}
-</style>
 <main>
-<div class="wrap">
+  <span id="status" role="status"></span>
 
-  <form class="card" id="authForm" hidden>
-    <h2 id="authTitle">Entra al club</h2>
-    <button class="btn red" type="button" id="aGoogle">Entrar con Google</button>
-    <p class="muted" style="margin:0;font-size:14px">Entra con la cuenta de Google de tu correo autorizado. Si tu correo no es Gmail, debe estar asociado a una cuenta de Google.</p>
+  <section class="notice" id="notifInvite" hidden>
+    <h2><svg class="i"><use href="#i-bell"/></svg>Activa los avisos</h2>
+    <p class="muted" style="font-size:var(--t-body)">Te avisamos cuando alguien entrena, cuando te dan visto bueno y el sábado si te faltan días. Los apagas cuando quieras desde tu cuenta.</p>
+    <div class="row"><button class="btn gold press" type="button" id="notifSi">Activar avisos</button><button class="btn ghost press" type="button" id="notifNo">Ahora no</button></div>
+  </section>
+
+  <p id="iosHint" hidden></p>
+  <section class="notice" id="instalar" hidden>
+    <h2><svg class="i"><use href="#i-phone"/></svg>Ten FAM Club en tu inicio</h2>
+    <p id="instAndroid" class="muted" style="font-size:var(--t-body)" hidden>Se instala como app: ícono propio, pantalla completa y avisos.</p>
+    <ol id="instIOS" hidden>
+      <li>Ábrela en Safari. Desde WhatsApp: toca los tres puntos y elige Abrir en Safari.</li>
+      <li>Toca Compartir <svg class="i" style="width:16px;height:16px;vertical-align:-3px"><use href="#i-share"/></svg> en la barra de abajo.</li>
+      <li>Elige Agregar a inicio.</li>
+      <li>Abre FAM Club desde el ícono y entra con Google.</li>
+    </ol>
+    <div class="row"><button class="btn gold press" type="button" id="instBtn" hidden>Instalar app</button><button class="btn ghost press" type="button" id="instNo">Ahora no</button></div>
+  </section>
+
+  <form class="auth" id="authForm" hidden>
+    <h1>FAM<br><b>CLUB</b></h1>
+    <p>Cuatro entrenos a la semana, uno por día, con foto tuya y del reloj. El que no cumple pone al pozo.</p>
+    <button class="btn gold wide press" type="button" id="aGoogle"><svg class="i"><use href="#i-google"/></svg>Entrar con Google</button>
+    <p class="note" id="authTitle">Usa la cuenta de Google del correo que el administrador agregó al club.</p>
     <div hidden>
       <input id="aEmail" type="email" autocomplete="off" tabindex="-1">
       <input id="aPass" type="password" autocomplete="off" tabindex="-1">
       <button type="button" id="aGo" tabindex="-1"></button>
       <button type="button" id="aSwitch" tabindex="-1"></button>
     </div>
-    <p id="aMsg" class="muted" style="margin:0;font-size:14px"></p>
+    <p id="aMsg" class="note" role="alert"></p>
   </form>
 
-  <section class="card" id="joinBox" hidden>
+  <section class="notice" id="joinBox" hidden>
     <h2 id="gateT">Un momento</h2>
-    <p id="gateMsg" class="muted" style="margin:0"></p>
+    <p id="gateMsg" class="muted"></p>
     <div class="row" id="gateBtns"></div>
   </section>
 
-  <form class="card" id="regForm" hidden>
-    <h2>Nuevo entrenamiento</h2>
-    <label class="f" for="paraR" id="paraBox" hidden>Registrar para (administrador)
-      <select id="paraR"></select>
-    </label>
-    <div class="g2">
-      <label class="f" for="tipoR">Actividad
-        <select id="tipoR"></select>
-      </label>
-      <label class="f" for="minR" id="minBox">Minutos<input id="minR" inputmode="numeric" placeholder="45"></label>
-      <label class="f" for="kmR" id="kmBox">Kilómetros<input id="kmR" inputmode="decimal" placeholder="3"></label>
-      <label class="f" for="kcalR" id="kcalBox">Kcal (reloj)<input id="kcalR" inputmode="numeric" placeholder="170"></label>
-    </div>
-    <p id="reqR" class="muted" style="margin:0;font-size:14px"></p>
-    <div class="g2">
-      <div class="pick" style="grid-template-columns:90px minmax(0,1fr)">
-        <div class="ph" id="phYo" style="width:90px;height:90px">Tu foto</div>
-        <div style="display:grid;gap:6px"><label class="btn" for="fotoYo">Foto tuya</label><input id="fotoYo" type="file" accept="image/*" hidden><span class="muted" style="font-size:12px">Entrenando o al terminar</span></div>
-      </div>
-      <div class="pick" style="grid-template-columns:90px minmax(0,1fr)">
-        <div class="ph" id="phRel" style="width:90px;height:90px">Reloj</div>
-        <div style="display:grid;gap:6px"><label class="btn" for="fotoRel">Foto del reloj</label><input id="fotoRel" type="file" accept="image/*" hidden><span class="muted" style="font-size:12px">Que se vea el tiempo o la distancia</span></div>
-      </div>
-    </div>
-    <label class="f" for="notaR">Nota<input id="notaR" autocomplete="off" placeholder="Torso con el entrenador."></label>
-    <div class="row">
-      <button class="btn red" type="submit" id="saveR" disabled>Guardar</button>
-      <button class="btn" type="button" id="cancelR">Cancelar</button>
-    </div>
-  </form>
-
-  <div id="view"><div class="empty">Cargando el club…</div></div>
-</div>
+  <div id="view"></div>
 </main>
 
-<style>
-.board{display:grid;gap:8px}
-.mrow{background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center}
-.mrow.ok{border-color:color-mix(in srgb,var(--ok) 55%,var(--line))}
-.mrow .nm{font-weight:800;font-size:18px}
-.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;grid-column:1/-1}
-.days span{height:30px;border-radius:7px;background:var(--s2);display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--muted)}
-.days span.on{background:var(--acc);color:var(--on-acc)}
-.days span.today{outline:2px solid var(--ink);outline-offset:-2px}
-.cnt{font-size:28px;font-weight:900;text-align:right;line-height:1}
-.cnt small{display:block;font-size:12px;font-weight:700;color:var(--muted)}
-.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800;text-transform:uppercase}
-.pill.ok{background:var(--ok);color:#06210f}.pill.no{background:var(--red);color:#fff}.pill.wild{background:var(--gold);color:#2a1c00}.pill.grey{background:var(--s2);color:var(--muted)}
-.weeknav{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.weeknav b{font-size:18px;text-transform:uppercase}
-.post{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
-.post img{width:100%;max-height:460px;object-fit:cover;display:block;background:var(--s2);cursor:zoom-in}
-.post .pb{padding:12px 14px;display:grid;gap:6px}
-.post .pt{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
-.post .pt b{font-size:18px}
-.vb{border:1px solid var(--line);background:var(--s2);border-radius:999px;padding:7px 14px;font-weight:800;min-height:40px}
-.vb[aria-pressed=true]{background:var(--ok);color:#06210f;border-color:var(--ok)}
-.big{font-size:clamp(44px,12vw,72px);font-weight:900;line-height:.95}
-.bar{height:12px;border-radius:6px;background:var(--s2);overflow:hidden}
-.bar i{display:block;height:100%;background:var(--acc)}
-table{width:100%;border-collapse:collapse;font-size:15px}
-th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left}
-th{font-size:12px;color:var(--muted);text-transform:uppercase}
-td.n{text-align:right;font-weight:800}
-.medals{display:flex;flex-wrap:wrap;gap:6px}
-.medal{display:inline-flex;align-items:center;gap:6px;background:var(--s2);border-radius:999px;padding:4px 10px 4px 4px;font-size:13px;font-weight:700}
-.medal i{width:22px;height:22px;border-radius:50%;background:var(--gold);display:grid;place-items:center;color:#2a1c00;font-style:normal;font-size:12px;font-weight:900}
-.medal.off{opacity:.35}
-.debt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
-.debt:last-child{border-bottom:0}
-.rules{margin:0;padding-left:22px;display:grid;gap:8px;font-size:17px}
-.req{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
-.req:last-child{border-bottom:0}
-.req .ic{width:52px;height:52px;border-radius:50%;border:2px solid var(--c);display:grid;place-items:center;color:var(--c);font:700 13px "Oswald",sans-serif}
-.req .mn{max-width:120px;font:700 21px/1.05 "Oswald",sans-serif;color:var(--c);text-align:right}
-.req .mn small{display:block;font:600 11px "Archivo";color:var(--muted)}
-.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-.pair img{max-height:340px}
-.inval{color:var(--red);font-weight:700;font-size:14px}
-#big{position:fixed;inset:0;background:rgb(0 0 0/.9);display:grid;place-items:center;padding:16px;z-index:9}
-#big img{max-width:100%;max-height:90vh;border-radius:10px}
-#toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:8;background:var(--gold);color:#2a1c00;border-radius:12px;padding:12px 18px;font-weight:800;max-width:calc(100% - 32px);text-align:center}
-</style>
-<div id="big" hidden><img id="bigImg" alt="Foto del entrenamiento"></div>
-<div id="toast" hidden></div>
+<nav class="tabs" aria-label="Secciones" id="tabs" hidden>
+  <button type="button" role="tab" data-v="semana" aria-selected="true"><svg class="i"><use href="#i-cal"/></svg>Semana</button>
+  <button type="button" role="tab" data-v="muro" aria-selected="false"><svg class="i"><use href="#i-feed"/></svg>Muro</button>
+  <button type="button" id="regBtn" class="press" aria-label="Registrar entreno"><svg class="i"><use href="#i-plus"/></svg></button>
+  <button type="button" role="tab" data-v="pozo" aria-selected="false"><svg class="i"><use href="#i-pot"/></svg>Pozo</button>
+  <button type="button" role="tab" data-v="ranking" aria-selected="false"><svg class="i"><use href="#i-trophy"/></svg>Ranking</button>
+</nav>
+
+<!-- Hoja: registrar entreno -->
+<form class="sheet" id="regForm" hidden novalidate>
+  <div class="sh-top"><h2>Nuevo entreno</h2><button class="iconbtn" type="button" id="cancelR" aria-label="Cerrar"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="sh-body">
+    <label class="f" for="paraR" id="paraBox" hidden>Registrar para
+      <select id="paraR"></select>
+    </label>
+    <div style="display:grid;gap:8px">
+      <span class="muted" style="font-size:14px">Actividad</span>
+      <div class="chips" id="tipoChips"></div>
+      <select id="tipoR" hidden></select>
+    </div>
+    <div class="g2">
+      <label class="f" for="minR" id="minBox">Minutos<input id="minR" inputmode="numeric" autocomplete="off"></label>
+      <label class="f" for="kmR" id="kmBox">Kilómetros<input id="kmR" inputmode="decimal" autocomplete="off"></label>
+      <label class="f" for="kcalR" id="kcalBox">Kcal del reloj<input id="kcalR" inputmode="numeric" autocomplete="off"></label>
+    </div>
+    <div class="shots">
+      <label class="shot" id="phYo" for="fotoYo"><svg class="i"><use href="#i-cam"/></svg><span>Foto tuya</span></label>
+      <label class="shot" id="phRel" for="fotoRel"><svg class="i"><use href="#i-watch"/></svg><span>Foto del reloj</span></label>
+      <input id="fotoYo" type="file" accept="image/*" hidden>
+      <input id="fotoRel" type="file" accept="image/*" hidden>
+    </div>
+    <p id="reqR" role="status"></p>
+    <label class="f" for="notaR">Nota (opcional)<input id="notaR" autocomplete="off"></label>
+  </div>
+  <div class="sh-foot"><button class="btn gold wide press" type="submit" id="saveR" disabled>Guardar entreno</button></div>
+</form>
+
+<!-- Hoja: cuenta -->
+<section class="sheet" id="cuenta" hidden aria-label="Tu cuenta">
+  <div class="sh-top"><h2>Tu cuenta</h2><button class="iconbtn" type="button" id="cuentaX" aria-label="Cerrar"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="sh-body">
+    <p id="cuentaQuien" class="muted"></p>
+    <div class="menu" id="headActs">
+      <button type="button" id="notifBtn"><svg class="i"><use href="#i-bell"/></svg><span>Avisos</span></button>
+      <button type="button" id="reglasBtn"><svg class="i"><use href="#i-book"/></svg><span>Reglas del club</span></button>
+      <button type="button" id="adminBtn" hidden><svg class="i"><use href="#i-key"/></svg><span>Soy el administrador</span></button>
+      <button type="button" id="logoutBtn" class="danger"><svg class="i"><use href="#i-out"/></svg><span>Salir</span></button>
+    </div>
+  </div>
+</section>
+
+<div id="cele" hidden role="dialog" aria-label="Semana cumplida">
+  <div class="medal-big" id="celeN">4/4</div>
+  <h2>Semana cumplida</h2>
+  <p class="muted" id="celeTxt">Ya no pones al pozo esta semana.</p>
+  <button class="btn gold press" type="button" id="celeOk" style="min-width:180px">Seguir</button>
+</div>
+<div id="big" hidden><img id="bigImg" alt="Foto del entreno"></div>
+<div id="toast" hidden role="status"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>

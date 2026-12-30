@@ -6,7 +6,7 @@ const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(
 const DAY = 864e5, WEEK = 7*DAY;
 const dayKey = ts => { const d = new Date(ts); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
 const weekStart = ts => { const d = new Date(ts); d.setHours(0,0,0,0); d.setDate(d.getDate() - ((d.getDay()+6)%7)); return d.getTime(); };
-const fmtWeek = ws => { const a = new Date(ws), b = new Date(ws + 6*DAY); const o = {day:"numeric",month:"short"}; return `${a.toLocaleDateString("es-PE",o)} – ${b.toLocaleDateString("es-PE",o)}`; };
+const fmtWeek = ws => { const a = new Date(ws), b = new Date(ws + 6*DAY); const o = {day:"numeric",month:"short"}; return `${a.toLocaleDateString("es-PE",o)} al ${b.toLocaleDateString("es-PE",o)}`; };
 const when = ts => new Date(ts).toLocaleString("es-PE",{weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});
 const money = n => "US$ " + Math.round(n).toLocaleString("es-PE");
 async function shrink(file){
@@ -120,23 +120,25 @@ function medallas(mid){
 }
 
 /* ---------- cabecera ---------- */
+const ico = (n, cls="") => `<svg class="i ${cls}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const iniciales = s => (s||"?").trim().charAt(0).toUpperCase();
 function renderHead(){
   const me = yo();
-  $("me").textContent = me ? `${me.apodo}${isAdmin?" · administrador":""}` : (db ? (isAdmin ? "Administrador · vincula tu nombre" : "Aún no te vinculas") : "Inicia sesión para entrar");
-  const d = me ? diasDe(me.id, weekStart(Date.now())) : 0, meta = cfg.meta;
-  $("ringArc").setAttribute("stroke-dasharray", `${Math.min(100, d/meta*100)} 100`);
-  $("ringArc").setAttribute("stroke", d>=meta ? "#3DDC84" : "#D6AE5B");
-  $("ringTxt").innerHTML = `${d}/${meta}<small>esta semana</small>`;
-  $("regBtn").hidden = !(me || isAdmin);
+  $("me").textContent = me ? (isAdmin ? `${me.apodo}, administrador` : me.apodo) : (db ? (isAdmin ? "Administrador sin nombre" : "") : "");
+  $("acctBtn").hidden = !session;
+  $("acctBtn").textContent = iniciales(me?.apodo || myEmail);
+  $("cuentaQuien").textContent = session ? `${me?.apodo || "Sin nombre"} · ${myEmail}` : "";
+  $("tabs").hidden = !(session && !gate.modo && (me || isAdmin));
+  $("regBtn").disabled = !(me || isAdmin);
   $("adminBtn").hidden = !(session && cfg && !cfg.adminId);
-  $("adminBtn").textContent = cfg.existe ? "Soy el administrador" : "Configurar el club (administrador)";
+  $("adminBtn").querySelector("span").textContent = cfg.existe ? "Soy el administrador" : "Configurar el club";
   if(gate.modo){ mostrarGate(); return; }
   const showJoin = !!(db && myId && !me && cargado);
   $("joinBox").hidden = !showJoin;
   if(showJoin){
-    $("gateT").textContent = isAdmin ? "Asígnate tu nombre" : "Vinculando tu cuenta…";
+    $("gateT").textContent = isAdmin ? "Asígnate tu nombre" : "Vinculando tu cuenta";
     $("gateMsg").textContent = isAdmin
-      ? `Entraste como ${myEmail}. En Pozo → Miembros escribe este correo en tu nombre y guarda: la app te vincula sola.`
+      ? `Entraste como ${myEmail}. En Pozo, sección Miembros, escribe este correo en tu nombre y guarda. La app te vincula sola.`
       : `Entraste como ${myEmail}. Si no se vincula en unos segundos, pide al administrador que revise tu correo en la lista.`;
     $("gateBtns").innerHTML = "";
   }
@@ -145,117 +147,143 @@ function renderHead(){
 /* ---------- vistas ---------- */
 function render(){
   renderHead();
-  if(gate.modo) return;
-  document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected", b.dataset.v===vista));
+  if(gate.modo || !session) { if(!session) $("view").innerHTML = ""; return; }
+  document.querySelectorAll("nav.tabs [data-v]").forEach(b=>b.setAttribute("aria-selected", b.dataset.v===vista));
   ({semana:vSemana, muro:vMuro, pozo:vPozo, ranking:vRanking, reglas:vReglas})[vista]();
 }
+const segs = (d, meta) => `<div class="segs ${d>=meta?"done":""}" aria-hidden="true">${Array.from({length:meta},(_,i)=>`<i class="${i<d?"on":""}"></i>`).join("")}</div>`;
 function vSemana(){
   const ws = semanaVer, hoy = weekStart(Date.now()), actual = ws===hoy, cerrada = ws < hoy;
   const hoyIdx = (new Date().getDay()+6)%7, letras = ["L","M","M","J","V","S","D"];
-  const multa = num(cfg.multa)||20;
-  const rows = [...miembros].sort((a,b)=>diasDe(b.id,ws)-diasDe(a.id,ws)).map(m=>{
+  const multa = num(cfg.multa)||20, me = yo(), meta = cfg.meta;
+  if(!cargado){
+    $("view").innerHTML = `<div class="board skel" aria-label="Cargando la pizarra">${Array.from({length:5},()=>`<div class="brow"><div class="who">Nombre</div>${"<i class='c'></i>".repeat(7)}<div class="tot">0</div></div>`).join("")}</div>`;
+    return;
+  }
+  // héroe: tu semana (un solo número protagonista)
+  let hero = "";
+  if(me){
+    const d = diasDe(me.id, ws), r = racha(me.id), falta = Math.max(0, meta-d);
+    const txt = d>=meta ? "Semana cumplida." : actual ? `Te ${falta===1?"falta 1 entreno":`faltan ${falta} entrenos`} para no poner al pozo.` : cerrada ? (estadoDe(me.id, ws)==="comodin" ? "Usaste tu comodín." : `No llegaste a ${meta}.`) : "";
+    hero = `<section class="hero">
+      <div class="hero-top"><div class="big">${d}<small>de ${meta}</small></div>${r>0?`<span class="note">${r===1?"1 semana cumplida":`${r} semanas seguidas`}</span>`:""}</div>
+      ${segs(d, meta)}
+      <p class="muted">${txt}</p>
+    </section>`;
+  }
+  const rows = [...miembros].sort((a,b)=>diasDe(b.id,ws)-diasDe(a.id,ws) || a.apodo.localeCompare(b.apodo)).map(m=>{
     const on = new Set(entDe(m.id, ws).map(e=>(new Date(e.ts).getDay()+6)%7)), d = diasDe(m.id, ws), est = estadoDe(m.id, ws);
     const ped = pedidos.find(p=>p.mid===m.id && p.ws===ws && !est);
     const antesInicio = ws < inicioClub();
-    let pill;
-    if(d >= cfg.meta) pill = `<span class="pill ok">Cumplió</span>`;
-    else if(est==="comodin") pill = `<span class="pill wild">Comodín</span>`;
-    else if(est==="perdonado") pill = `<span class="pill grey">Perdonado</span>`;
-    else if(cerrada && !antesInicio) pill = `<span class="pill no">${est==="pagado"?"Multa pagada":"Multa "+money(multa)}</span>`;
-    else if(cerrada) pill = `<span class="pill grey">Antes de la app</span>`;
-    else pill = `<span class="pill grey">Le faltan ${cfg.meta-d}</span>`;
-    const adminBtns = isAdmin && d < cfg.meta && !antesInicio ? `<div class="row" style="grid-column:1/-1">
+    let st;
+    if(d >= meta) st = `<small class="okc">Cumplió</small>`;
+    else if(est==="comodin") st = `<small class="gold">Comodín</small>`;
+    else if(est==="perdonado") st = `<small>Perdonado</small>`;
+    else if(cerrada && !antesInicio) st = `<small class="debt">${est==="pagado"?"Multa pagada":"Debe "+money(multa)}</small>`;
+    else if(ped) st = `<small class="gold">Pidió comodín</small>`;
+    else if(cerrada) st = `<small>Antes de la app</small>`;
+    else st = `<small>Falta${meta-d===1?"":"n"} ${meta-d}</small>`;
+    const adminBtns = isAdmin && d < meta && !antesInicio && (cerrada || ped || est) ? `<div class="adm">
         ${cerrada && !est ? `<button class="btn sm" data-est="pagado" data-mid="${esc(m.id)}">Marcar pagado</button>` : ""}
-        ${est!=="comodin" ? `<button class="btn sm" data-est="comodin" data-mid="${esc(m.id)}">${ped?"Aprobar comodín":"Comodín"}</button>` : ""}
+        ${est!=="comodin" && (cerrada || ped) ? `<button class="btn sm" data-est="comodin" data-mid="${esc(m.id)}">${ped?"Aprobar comodín":"Dar comodín"}</button>` : ""}
         ${cerrada && !est ? `<button class="btn sm" data-est="perdonado" data-mid="${esc(m.id)}">Perdonar</button>` : ""}
-        ${est ? `<button class="btn sm" data-est="" data-mid="${esc(m.id)}">Deshacer</button>` : ""}
+        ${est ? `<button class="btn sm ghost" data-est="" data-mid="${esc(m.id)}">Deshacer</button>` : ""}
       </div>` : "";
-    const r = racha(m.id);
-    return `<div class="mrow ${d>=cfg.meta?"ok":""}">
-      <div><div class="nm">${esc(m.apodo)}${yo()?.id===m.id?" <span class='muted' style='font-size:13px'>(tú)</span>":""}</div><div class="row" style="margin-top:4px">${pill}${ped?`<span class="pill wild">Pidió comodín</span>`:""}${r>1?`<span class="muted" style="font-size:13px">racha ${r} sem.</span>`:""}</div></div>
-      <div class="cnt">${d}<small>de ${cfg.meta}</small></div>
-      <div class="days">${letras.map((l,i)=>`<span class="${on.has(i)?"on":""} ${actual&&i===hoyIdx?"today":""}">${l}</span>`).join("")}</div>
+    return `<div class="brow ${d>=meta?"ok":""} ${me?.id===m.id?"me":""}">
+      <div class="who">${esc(m.apodo)}${st}</div>
+      ${letras.map((l,i)=>`<i class="c ${on.has(i)?"on":""} ${actual&&i===hoyIdx?"today":""}" aria-label="${l}${on.has(i)?" entrenó":""}"></i>`).join("")}
+      <div class="tot">${d}</div>
       ${adminBtns}
     </div>`;
   }).join("");
-  const me = yo();
   const yaPedi = me && (pedidos.some(p=>p.mid===me.id && p.ws===ws) || estadoDe(me.id, ws)==="comodin");
   const mesUsados = me ? [...pedidos.filter(p=>p.mid===me.id).map(p=>p.ws), ...Object.values(estados).filter(x=>x.estado==="comodin" && x.id.endsWith("_"+me.id)).map(x=>Number(x.id.split("_")[0]))].filter(w=>new Date(w).getMonth()===new Date(ws).getMonth()).length : 0;
   $("view").innerHTML = `
-    <div class="weeknav"><button class="btn sm" id="wPrev" aria-label="Semana anterior">‹</button><div style="text-align:center"><b>${actual?"Esta semana":cerrada?"Semana cerrada":"Semana"}</b><div class="muted" style="font-size:14px">${fmtWeek(ws)}</div></div><button class="btn sm" id="wNext" aria-label="Semana siguiente" ${actual?"disabled":""}>›</button></div>
-    ${miembros.length ? `<div class="board">${rows}</div>` : `<div class="empty">Todavía no hay miembros.</div>`}
-    ${me && actual && diasDe(me.id, ws) < cfg.meta && !yaPedi ? `<div class="row"><button class="btn" id="pedirC" ${mesUsados>=1?"disabled":""}>Pedir comodín esta semana</button><span class="muted" style="font-size:13px">${mesUsados>=1?"Ya usaste tu comodín del mes.":"1 al mes, por enfermedad o viaje. Lo aprueba el administrador."}</span></div>` : ""}
-    <p class="muted" style="margin:0;font-size:13px">Meta: ${cfg.meta} entrenamientos válidos por semana, uno por día. Cada lunes la semana anterior se cierra y a quien no llegó se le suma ${money(multa)} al pozo.</p>`;
+    ${hero}
+    <section style="display:grid;gap:12px">
+      <div class="wk"><button class="iconbtn" id="wPrev" aria-label="Semana anterior">${ico("l")}</button><div class="lbl"><b>${actual?"Esta semana":"Semana cerrada"}</b><span class="note">${fmtWeek(ws)}</span></div><button class="iconbtn" id="wNext" aria-label="Semana siguiente" ${actual?"disabled":""}>${ico("r")}</button></div>
+      ${miembros.length ? `<div class="board"><div class="bhead"><span></span>${letras.map(l=>`<span>${l}</span>`).join("")}<span style="text-align:right">Días</span></div>${rows}</div>` : `<p class="muted">Todavía no hay miembros.</p>`}
+    </section>
+    ${me && actual && diasDe(me.id, ws) < meta && !yaPedi ? `<section class="sec"><button class="btn ghost press" id="pedirC" ${mesUsados>=1?"disabled":""}>Pedir comodín esta semana</button><p class="note">${mesUsados>=1?"Ya usaste tu comodín de este mes.":"Uno al mes, por enfermedad o viaje. Lo aprueba el administrador."}</p></section>` : ""}
+    <p class="note">Cada lunes se cierra la semana anterior. Quien no llegó a ${meta} pone ${money(multa)} al pozo. <button class="link" id="verReglas" style="min-height:0">Ver reglas</button></p>`;
 }
 function vMuro(){
   const xs = [...entrenos].sort((a,b)=>b.ts-a.ts).slice(0, 60);
-  if(!xs.length){ $("view").innerHTML = `<div class="empty">Aquí aparecen los entrenamientos de todos, con sus dos fotos.</div>`; return; }
+  if(!xs.length){ $("view").innerHTML = `<div class="empty">${ico("feed")}<h2 class="disp" style="font-size:var(--t-title)">El muro está vacío</h2><p>Aquí salen los entrenos de todos con sus dos fotos. Registra el primero.</p>${yo()||isAdmin?`<button class="btn gold press" id="muroReg">Registrar entreno</button>`:""}</div>`; return; }
   const me = yo();
-  $("view").innerHTML = xs.map(e=>{
+  $("view").innerHTML = `<div class="feed">${xs.map(e=>{
     const t = TIPOS[e.tipo] || {n:e.tipo, c:"#999"}, n = Object.keys(e.ok||{}).filter(k=>e.ok[k]).length;
     const mio = me && e.mid===me.id, di = !!(e.ok && myId && e.ok[myId]), f = faltan(e);
-    const dat = [e.min?esc(e.min)+" min":"", e.km?esc(e.km)+" km":"", e.kcal?esc(e.kcal)+" kcal":""].filter(Boolean).join(" · ");
+    const dat = [e.min?esc(e.min)+" min":"", e.km?esc(e.km)+" km":"", e.kcal?esc(e.kcal)+" kcal":""].filter(Boolean).join(", ");
     return `<article class="post">
-      <div class="pair">${e.foto?`<img src="${esc(imgUrl(e.foto))}" alt="Foto de ${esc(nombre(e.mid))}" data-big="${esc(e.foto)}" data-fid="${esc(e.foto)}" style="aspect-ratio:3/4;object-fit:cover">`:""}${e.fotoReloj?`<img src="${esc(imgUrl(e.fotoReloj))}" alt="Reloj de ${esc(nombre(e.mid))}" data-big="${esc(e.fotoReloj)}" data-fid="${esc(e.fotoReloj)}" style="aspect-ratio:3/4;object-fit:cover">`:""}</div>
+      <div class="pair">${[e.foto,e.fotoReloj].filter(Boolean).map((fid,i)=>`<img src="${esc(imgUrl(fid))}" alt="${i?"Reloj":"Foto"} de ${esc(nombre(e.mid))}" data-big="${esc(fid)}" data-fid="${esc(fid)}" loading="lazy">`).join("")}</div>
       <div class="pb">
-        <div class="pt"><b>${esc(nombre(e.mid))}</b><span class="muted" style="font-size:13px">${esc(when(e.ts))}</span></div>
-        <div class="row"><span class="pill" style="background:${t.c};color:#111">${esc(t.n)}</span>${dat?`<span class="muted">${dat}</span>`:""}${valido(e)?`<span class="pill ok">Válido</span>`:""}</div>
-        ${e.anulado ? `<div class="inval">Anulado por el administrador</div>` : f.length ? `<div class="inval">No cuenta: falta ${esc(f.join(", "))}</div>` : ""}
-        ${e.nota ? `<div>${esc(e.nota)}</div>` : ""}
+        <div class="ph1"><b>${esc(nombre(e.mid))}</b><span class="note">${esc(when(e.ts))}</span></div>
+        <div class="act"><i class="dot" style="--c:${t.c}"></i><span>${esc(t.n)}</span>${dat?`<span class="muted">${dat}</span>`:""}</div>
+        ${e.anulado ? `<p class="bad">Anulado por el administrador</p>` : f.length ? `<p class="bad">No cuenta: falta ${esc(f.join(", "))}</p>` : ""}
+        ${e.nota ? `<p>${esc(e.nota)}</p>` : ""}
         <div class="row">
-          ${mio ? `<span class="muted" style="font-size:14px">${n} ${n===1?"visto bueno":"vistos buenos"}</span><button class="btn sm" data-del="${esc(e.id)}">Borrar</button>` :
-            myId ? `<button class="vb" data-vb="${esc(e.id)}" aria-pressed="${di}">✓ Visto bueno · ${n}</button>` : ""}
-          ${isAdmin && !mio ? `<button class="btn sm" data-anular="${esc(e.id)}">${e.anulado?"Reactivar":"Anular"}</button><button class="btn sm" data-del="${esc(e.id)}">Borrar</button>` : ""}
+          ${mio ? `<span class="note">${n} ${n===1?"visto bueno":"vistos buenos"}</span><button class="btn sm ghost" data-del="${esc(e.id)}" style="margin-left:auto">Borrar</button>` :
+            myId ? `<button class="vb press" data-vb="${esc(e.id)}" aria-pressed="${di}" aria-label="${di?"Quitar visto bueno":"Dar visto bueno"}">${ico("check")}Visto bueno<span class="num">${n||""}</span></button>` : ""}
+          ${isAdmin && !mio ? `<span class="row" style="margin-left:auto;gap:4px"><button class="btn sm ghost" data-anular="${esc(e.id)}">${e.anulado?"Reactivar":"Anular"}</button><button class="btn sm ghost" data-del="${esc(e.id)}">Borrar</button></span>` : ""}
         </div>
       </div>
     </article>`;
-  }).join("");
+  }).join("")}</div>`;
 }
 function vPozo(){
   const c = cuentas(), total = c.pag + c.pend, meta = num(cfg.pozoMonto) || 0;
+  const pct = meta ? Math.min(100, Math.round(total/meta*100)) : 0;
   $("view").innerHTML = `
-    <section class="card">
-      <span class="tag">Pozo común</span>
+    <section class="hero pot">
+      <span class="muted">Pozo común</span>
       <div class="big">${money(total)}</div>
-      <div class="row muted" style="font-size:14px"><span>Pagado ${money(c.pag)}</span><span>·</span><span style="color:var(--red)">Por cobrar ${money(c.pend)}</span></div>
-      ${meta ? `<div><div class="row" style="justify-content:space-between;font-weight:700"><span>Meta: ${esc(cfg.pozoNombre||"meta común")}</span><span>${Math.min(100,Math.round(total/meta*100))}%</span></div><div class="bar"><i style="width:${Math.min(100,total/meta*100)}%"></i></div><span class="muted" style="font-size:13px">${money(total)} de ${money(meta)}</span></div>` : `<span class="muted">${isAdmin?"Ponle una meta al pozo en los ajustes de abajo.":"El administrador todavía no definió la meta del pozo."}</span>`}
+      <p class="muted">${money(c.pag)} pagado, <span style="color:var(--debt)">${money(c.pend)} por cobrar</span></p>
+      ${meta ? `<div class="bar" role="img" aria-label="${pct}% de la meta"><i style="width:${pct}%"></i></div><p class="note">${pct}% de ${money(meta)} para ${esc(cfg.pozoNombre||"la meta común")}</p>` : `<p class="note">${isAdmin?"Ponle una meta al pozo en Ajustes, más abajo.":"El administrador todavía no definió la meta del pozo."}</p>`}
     </section>
-    <section class="card">
+    <section class="sec">
       <h2>Quién debe</h2>
-      ${c.porM.length ? c.porM.sort((a,b)=>b.pend-a.pend).map(x=>`<div class="debt">
-        <div><b>${esc(x.m.apodo)}</b>${x.m.uid?"":` <span class="muted" style="font-size:12px">(sin vincular)</span>`}
-          <div class="muted" style="font-size:13px">${x.ini?`Deuda anterior ${money(x.ini)} · `:""}${x.lista.filter(l=>l.estado==="pendiente"||l.estado==="pagado").length} multas en la app · pagó ${money(x.pag)}</div>
-          ${x.lista.filter(l=>l.estado==="pendiente").map(l=>`<div class="row" style="margin-top:4px"><span class="muted" style="font-size:13px">${fmtWeek(l.ws)} · ${l.dias} de ${cfg.meta}</span>${isAdmin?`<button class="btn sm" data-est="pagado" data-mid="${esc(x.m.id)}" data-ws="${l.ws}">Pagado</button>`:""}</div>`).join("")}
-          ${isAdmin && x.ini > (num(x.m.pagadoInicial)||0) ? `<form class="row" data-abono="${esc(x.m.id)}" style="margin-top:6px"><input name="v" inputmode="numeric" placeholder="Abono a deuda anterior" aria-label="Abono a deuda anterior de ${esc(x.m.apodo)}" style="font-size:16px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px;min-height:40px;width:170px;color:var(--ink)"><button class="btn sm" type="submit">Registrar pago</button></form>` : ""}
-        </div>
-        <div class="cnt" style="font-size:24px;color:${x.pend?"var(--red)":"var(--ok)"}">${money(x.pend)}<small>pendiente</small></div>
-      </div>`).join("") : `<div class="empty">Sin miembros todavía.</div>`}
+      ${c.porM.length ? c.porM.sort((a,b)=>b.pend-a.pend).map(x=>`<div class="line">
+        <div><b>${esc(x.m.apodo)}</b>${x.m.uid?"":` <span class="note">sin cuenta</span>`}
+          <p class="note">${[x.ini?`Deuda anterior ${money(x.ini)}`:"", `${x.lista.filter(l=>l.estado==="pendiente"||l.estado==="pagado").length} multas en la app`, `pagó ${money(x.pag)}`].filter(Boolean).join(", ")}</p></div>
+        <div class="amt ${x.pend?"debt":"okc"}">${money(x.pend)}</div>
+        ${(isAdmin && (x.lista.some(l=>l.estado==="pendiente") || x.ini > (num(x.m.pagadoInicial)||0))) ? `<details class="sub"><summary class="link" style="list-style:none">Gestionar pagos</summary><div style="display:grid;gap:8px;padding-top:4px">
+          ${x.lista.filter(l=>l.estado==="pendiente").map(l=>`<div class="row"><span class="note">${fmtWeek(l.ws)}: ${l.dias} de ${cfg.meta}</span><button class="btn sm" data-est="pagado" data-mid="${esc(x.m.id)}" data-ws="${l.ws}">Marcar pagado</button></div>`).join("")}
+          ${x.ini > (num(x.m.pagadoInicial)||0) ? `<form class="row" data-abono="${esc(x.m.id)}"><input class="inp" name="v" inputmode="numeric" placeholder="Monto" aria-label="Abono a la deuda anterior de ${esc(x.m.apodo)}" style="width:120px;min-height:40px"><button class="btn sm" type="submit">Registrar abono</button></form>` : ""}
+        </div></details>` : ""}
+      </div>`).join("") : `<p class="muted">Sin miembros todavía.</p>`}
     </section>
-    ${isAdmin ? `<form class="card" id="cfgForm">
+    ${isAdmin ? `<form class="sec" id="cfgForm">
       <h2>Ajustes del club</h2>
       <div class="g2">
-        <label class="f" for="cMeta">Entrenamientos por semana<select id="cMeta">${[2,3,4,5,6].map(n=>`<option${n===cfg.meta?" selected":""}>${n}</option>`).join("")}</select></label>
+        <label class="f" for="cMeta">Entrenos por semana<select id="cMeta">${[2,3,4,5,6].map(n=>`<option${n===cfg.meta?" selected":""}>${n}</option>`).join("")}</select></label>
         <label class="f" for="cMulta">Multa por semana (US$)<input id="cMulta" inputmode="numeric" value="${esc(cfg.multa)}"></label>
-        <label class="f" for="cPozoN">Meta del pozo<input id="cPozoN" value="${esc(cfg.pozoNombre)}" placeholder="Carrera de 10K juntos"></label>
-        <label class="f" for="cPozoM">Monto de la meta (US$)<input id="cPozoM" inputmode="numeric" value="${esc(cfg.pozoMonto||"")}" placeholder="1000"></label>
+        <label class="f" for="cPozoN">Para qué es el pozo<input id="cPozoN" value="${esc(cfg.pozoNombre)}" placeholder="Viaje a la maratón"></label>
+        <label class="f" for="cPozoM">Monto de la meta (US$)<input id="cPozoM" inputmode="numeric" value="${esc(cfg.pozoMonto||"")}"></label>
       </div>
-      <button class="btn red" type="submit">Guardar ajustes</button>
+      <button class="btn gold press" type="submit" style="margin-top:8px">Guardar ajustes</button>
     </form>
-    <section class="card">
+    <section class="sec">
       <h2>Miembros</h2>
-      ${miembros.map(m=>`<form class="row" data-mem="${esc(m.id)}" style="align-items:end;border-bottom:1px solid var(--line);padding-bottom:10px">
-        <label class="f" style="flex:1 1 140px">Nombre<input name="apodo" value="${esc(m.apodo)}"></label>
-        <label class="f" style="flex:2 1 220px">Correo autorizado<input name="email" type="email" autocomplete="off" value="${esc(m.email||"")}" placeholder="correo@gmail.com"></label>
-        <label class="f" style="flex:0 1 120px">Deuda anterior US$<input name="deuda" inputmode="numeric" value="${esc(m.deudaInicial||0)}"></label>
-        <button class="btn sm" type="submit">Guardar</button>
-        ${m.uid?`<button class="btn sm" type="button" data-unlink="${esc(m.id)}">Desvincular cuenta</button>`:`<span class="muted" style="font-size:12px">sin cuenta</span>`}
-        <button class="btn sm" type="button" data-delmem="${esc(m.id)}" style="color:var(--red)">Eliminar</button>
+      ${miembros.map(m=>`<form class="memf" data-mem="${esc(m.id)}">
+        <div class="g2">
+          <label class="f">Nombre<input name="apodo" value="${esc(m.apodo)}" autocomplete="off"></label>
+          <label class="f">Correo autorizado<input name="email" type="email" autocomplete="off" value="${esc(m.email||"")}" placeholder="correo@gmail.com"></label>
+          <label class="f">Deuda anterior (US$)<input name="deuda" inputmode="numeric" value="${esc(m.deudaInicial||0)}"></label>
+        </div>
+        <div class="row">
+          <button class="btn sm gold" type="submit">Guardar</button>
+          ${m.uid?`<button class="btn sm ghost" type="button" data-unlink="${esc(m.id)}">Desvincular cuenta</button>`:`<span class="note">Aún no entra a la app</span>`}
+          <button class="btn sm ghost" type="button" data-delmem="${esc(m.id)}" style="color:var(--debt);margin-left:auto">Eliminar</button>
+        </div>
       </form>`).join("")}
-      <form class="row" id="addMem" style="align-items:end">
-        <label class="f" style="flex:1 1 140px">Nuevo miembro<input id="newName" placeholder="Nombre"></label>
-        <label class="f" style="flex:2 1 220px">Correo<input id="newEmail" type="email" autocomplete="off" placeholder="correo@gmail.com"></label>
-        <label class="f" style="flex:0 1 120px">Deuda anterior<input id="newDebt" inputmode="numeric" placeholder="0"></label>
-        <button class="btn sm" type="submit">Agregar</button>
+      <form class="memf" id="addMem">
+        <div class="g2">
+          <label class="f">Nuevo miembro<input id="newName" autocomplete="off" placeholder="Nombre"></label>
+          <label class="f">Correo<input id="newEmail" type="email" autocomplete="off" placeholder="correo@gmail.com"></label>
+          <label class="f">Deuda anterior (US$)<input id="newDebt" inputmode="numeric" placeholder="0"></label>
+        </div>
+        <div class="row"><button class="btn sm gold" type="submit">Agregar miembro</button></div>
       </form>
     </section>` : ""}`;
 }
@@ -264,75 +292,89 @@ function vRanking(){
   const mes = mid => new Set(entrenos.filter(e=>e.mid===mid && valido(e) && new Date(e.ts).getMonth()===now.getMonth() && new Date(e.ts).getFullYear()===now.getFullYear()).map(e=>dayKey(e.ts))).size;
   const total = mid => new Set(entrenos.filter(e=>e.mid===mid && valido(e)).map(e=>dayKey(e.ts))).size;
   const data = miembros.map(m=>({m, s:diasDe(m.id, ws), mes:mes(m.id), r:racha(m.id), t:total(m.id)})).sort((a,b)=>b.mes-a.mes || b.s-a.s);
+  const mesNom = now.toLocaleDateString("es-PE",{month:"long"}).toLowerCase();
   $("view").innerHTML = `
-    <section class="card">
-      <h2>Ranking del mes</h2>
-      ${data.length ? `<table><thead><tr><th>#</th><th>Miembro</th><th style="text-align:right">Semana</th><th style="text-align:right">Mes</th><th style="text-align:right">Racha</th></tr></thead><tbody>
-        ${data.map((x,i)=>`<tr><td style="font-weight:900;color:${i===0?"var(--gold)":"var(--muted)"}">${i+1}</td><td><b>${esc(x.m.apodo)}</b></td><td class="n">${x.s}</td><td class="n">${x.mes}</td><td class="n">${x.r}</td></tr>`).join("")}
-      </tbody></table><p class="muted" style="margin:0;font-size:13px">Entrenamientos válidos (uno por día). Racha = semanas seguidas cumpliendo.</p>` : `<div class="empty">Sin miembros todavía.</div>`}
+    <section class="sec">
+      <h2>Ranking de ${mesNom}</h2>
+      ${data.length ? `<div class="rk h"><span></span><span></span><span>Semana</span><span>Mes</span><span>Racha</span></div>
+        ${data.map((x,i)=>`<div class="rk"><span class="pos ${i===0&&x.mes>0?"first":""}">${i+1}</span><span class="nm">${esc(x.m.apodo)}</span><span class="n">${x.s}</span><span class="n">${x.mes}</span><span class="n">${x.r}</span></div>`).join("")}
+        <p class="note" style="margin-top:8px">Entrenos válidos, uno por día. Racha: semanas seguidas cumpliendo.</p>` : `<p class="muted">Sin miembros todavía.</p>`}
     </section>
-    <section class="card">
+    <section class="sec">
       <h2>Medallas</h2>
-      ${data.map(x=>{ const ms = medallas(x.m.id); return `<div style="display:grid;gap:6px"><b>${esc(x.m.apodo)} <span class="muted" style="font-size:13px;font-weight:500">${ms.filter(v=>v.on).length} de ${ms.length} · ${x.t} entrenos</span></b>
-        <div class="medals">${ms.map(v=>`<span class="medal ${v.on?"":"off"}"><i>${esc(v.i)}</i>${esc(v.n)}</span>`).join("")}</div></div>`; }).join("") || `<div class="empty">Sin miembros todavía.</div>`}
+      ${data.map((x,i)=>{ const ms = medallas(x.m.id), k = ms.filter(v=>v.on).length; return `<details class="mm" ${x.m.id===yo()?.id?"open":""}><summary><b>${esc(x.m.apodo)}</b><span class="note">${k} de ${ms.length}, ${x.t} entrenos</span></summary>
+        <div class="medals">${ms.map(v=>`<span class="medal ${v.on?"on":""}"><i>${esc(v.i)}</i>${esc(v.n)}</span>`).join("")}</div></details>`; }).join("") || `<p class="muted">Sin miembros todavía.</p>`}
     </section>`;
 }
 function vReglas(){
   const multa = num(cfg.multa)||20;
   $("view").innerHTML = `
-    <section class="card">
-      <span class="tag">Guía de requerimientos</span>
-      <h2 style="font-size:30px">Para validar tu entrenamiento</h2>
-      <div class="row"><span class="pill wild">Mínimo semanal: ${cfg.meta} entrenamientos</span><span class="pill no">Si no cumples: ${money(multa)}</span></div>
-      <div>${Object.values(TIPOS).map(t=>`<div class="req" style="--c:${t.c}">
-        <span class="ic">${esc(t.ic)}</span>
-        <div><b style="font-size:18px">${esc(t.n)}</b><div class="muted" style="font-size:14px">${esc(t.det)}</div></div>
-        <div class="mn">${esc(reqTxt(t.req))}<small>mínimo</small></div>
-      </div>`).join("")}</div>
+    <button class="link" id="volverSemana">${ico("l")}Volver a la semana</button>
+    <section class="sec">
+      <h2>Para que tu entreno cuente</h2>
+      <p class="muted" style="margin-bottom:8px">Mínimo ${cfg.meta} a la semana. Si no llegas, pones ${money(multa)} al pozo.</p>
+      ${Object.values(TIPOS).map(t=>`<div class="req"><span class="t"><i class="dot" style="--c:${t.c}"></i>${esc(t.n)}</span><span class="mn">${esc(reqTxt(t.req))}</span><span class="d">${esc(t.det)}</span></div>`).join("")}
     </section>
-    <section class="card">
-      <h2>Evidencia requerida</h2>
+    <section class="sec">
+      <h2>Evidencia</h2>
       <ol class="rules">
-        <li>Foto tuya entrenando o al terminar.</li>
-        <li>Foto del reloj que muestre el tiempo o la distancia (y las kcal en casa).</li>
-        <li>Cuenta un entrenamiento por día: dos el mismo día suman 1.</li>
-        <li>Cada lunes se revisa la semana anterior. Quien no llegó a ${cfg.meta} suma ${money(multa)} al pozo.</li>
-        <li>1 comodín al mes por enfermedad o viaje, aprobado por el administrador.</li>
+        <li>Una foto tuya entrenando o al terminar.</li>
+        <li>Una foto del reloj donde se vea el tiempo o la distancia. En casa, también las kcal.</li>
+        <li>Cuenta un entreno por día. Dos el mismo día suman uno.</li>
+        <li>Cada lunes se revisa la semana anterior. Quien no llegó a ${cfg.meta} pone ${money(multa)} al pozo.</li>
+        <li>Un comodín al mes por enfermedad o viaje, aprobado por el administrador.</li>
       </ol>
-      <p class="muted" style="margin:0">Entrena, cumple y sé constante.</p>
     </section>`;
 }
 
 /* ---------- formulario de registro ---------- */
-$("tipoR").innerHTML = Object.entries(TIPOS).map(([k,t])=>`<option value="${k}">${esc(t.n)} · ${esc(reqTxt(t.req))}</option>`).join("");
+$("tipoR").innerHTML = Object.entries(TIPOS).map(([k,t])=>`<option value="${k}">${esc(t.n)}</option>`).join("");
+$("tipoChips").innerHTML = Object.entries(TIPOS).map(([k,t],i)=>`<button type="button" class="chip press" data-tipo="${k}" aria-pressed="${i===0}"><b>${esc(t.n)}</b><span>${esc(reqTxt(t.req))}</span></button>`).join("");
+$("tipoChips").addEventListener("click", e=>{
+  const b = e.target.closest("[data-tipo]"); if(!b) return;
+  $("tipoR").value = b.dataset.tipo;
+  $("tipoChips").querySelectorAll("[data-tipo]").forEach(x=>x.setAttribute("aria-pressed", x===b));
+  syncForm();
+});
 function syncForm(){
   const t = TIPOS[$("tipoR").value];
   $("minBox").hidden = !t.req.min && $("tipoR").value!=="gimnasio";
   $("kmBox").hidden = !t.req.km; $("kcalBox").hidden = !t.req.kcal;
   const e = {tipo:$("tipoR").value, min:$("minR").value, km:$("kmR").value, kcal:$("kcalR").value, foto:fotoYo?1:0, fotoReloj:fotoRel?1:0};
   const f = faltan(e);
-  $("reqR").innerHTML = f.length ? `Mínimo para ${esc(t.n.toLowerCase())}: <b>${esc(reqTxt(t.req))}</b> y las 2 fotos. Falta: ${esc(f.join(", "))}.` : `<span style="color:var(--ok);font-weight:700">Cumple el mínimo. ¡Cuenta para la semana!</span>`;
+  $("reqR").className = f.length ? "" : "okc";
+  $("reqR").textContent = f.length ? `Para que cuente: ${reqTxt(t.req)} y las 2 fotos. Falta ${f.join(", ")}.` : "Cumple el mínimo. Cuenta para la semana.";
   $("saveR").disabled = !(fotoYo && fotoRel);
 }
 $("regForm").addEventListener("input", syncForm);
-$("regBtn").onclick = () => {
+function abrirReg(){
+  if(!(yo() || isAdmin)) return;
   $("paraBox").hidden = !isAdmin;
   if(isAdmin) $("paraR").innerHTML = miembros.map(m=>`<option value="${esc(m.id)}"${yo()?.id===m.id?" selected":""}>${esc(m.apodo)}</option>`).join("");
-  $("regForm").hidden = false; syncForm(); $("regForm").scrollIntoView({behavior:"smooth",block:"start"});
-};
-function closeR(){ $("regForm").reset(); $("regForm").hidden = true; fotoYo = fotoRel = null; $("phYo").textContent = "Tu foto"; $("phRel").textContent = "Reloj"; $("saveR").disabled = true; }
+  $("regForm").hidden = false; document.body.style.overflow = "hidden"; syncForm();
+}
+$("regBtn").onclick = abrirReg;
+const SHOT = {phYo:`${ico("cam")}<span>Foto tuya</span>`, phRel:`${ico("watch")}<span>Foto del reloj</span>`};
+function closeR(){ $("regForm").reset(); $("regForm").hidden = true; document.body.style.overflow = ""; fotoYo = fotoRel = null; $("phYo").innerHTML = SHOT.phYo; $("phRel").innerHTML = SHOT.phRel; $("tipoChips").querySelectorAll("[data-tipo]").forEach((x,i)=>x.setAttribute("aria-pressed", i===0)); $("saveR").disabled = true; }
 $("cancelR").onclick = closeR;
 async function pick(input, ph, set){
-  const f = input.files?.[0]; if(!f) return; ph.textContent = "…";
-  try{ const b = await shrink(f); set(b); ph.innerHTML = `<img src="${URL.createObjectURL(b)}" alt="Foto elegida">`; }catch(_){ set(null); ph.textContent = "Error"; }
+  const f = input.files?.[0]; if(!f) return; ph.innerHTML = `<span>Cargando foto</span>`;
+  try{ const b = await shrink(f); set(b); ph.innerHTML = `<img src="${URL.createObjectURL(b)}" alt="Foto elegida">`; }catch(_){ set(null); ph.innerHTML = `<span>No se pudo leer la foto. Elige otra.</span>`; }
   syncForm();
 }
+function celebrar(d){ $("celeN").textContent = `${d}/${cfg.meta}`; $("cele").hidden = false; }
+$("celeOk").onclick = () => $("cele").hidden = true;
+/* cuenta */
+$("acctBtn").onclick = () => { $("cuenta").hidden = false; estadoNotif(); };
+$("cuentaX").onclick = () => $("cuenta").hidden = true;
+$("reglasBtn").onclick = () => { $("cuenta").hidden = true; irA("reglas"); };
+function irA(v){ vista = v; try{localStorage.setItem("vista",vista)}catch(_){}; history.replaceState(null,"","#"+vista); render(); scrollTo(0,0); }
 $("fotoYo").addEventListener("change", e=>pick(e.target, $("phYo"), b=>fotoYo=b));
 $("fotoRel").addEventListener("change", e=>pick(e.target, $("phRel"), b=>fotoRel=b));
 $("regForm").addEventListener("submit", async e=>{
   e.preventDefault(); if(!db || !fotoYo || !fotoRel) return;
   const mid = isAdmin ? $("paraR").value : yo()?.id; if(!mid) return;
-  $("saveR").disabled = true; $("saveR").textContent = "Subiendo…";
+  $("saveR").disabled = true; $("saveR").textContent = "Subiendo fotos";
   try{
     const subir = async blob => { const d = await aDataURL(blob); const ref = fs.collection("fotos").doc(); await ref.set({d, uid:myId}); fotoCache[ref.id] = d; return ref.id; };
     const [a, b] = [await subir(fotoYo), await subir(fotoRel)];
@@ -341,12 +383,12 @@ $("regForm").addEventListener("submit", async e=>{
     const ref = fs.collection("entrenos").doc(); await ref.set(d);
     const nuevo = {id:ref.id, ...d};
     closeR();
-    if(!valido(nuevo)) toast("Guardado, pero no llega al mínimo: no cuenta para la semana.");
+    if(!valido(nuevo)) toast("Guardado, pero no llega al mínimo. No cuenta para la semana.");
     else { const dup = entrenos.some(x=>x.mid===mid && x.id!==nuevo.id && valido(x) && dayKey(x.ts)===dayKey(nuevo.ts)); const des = antes + (dup?0:1);
-      toast(des >= cfg.meta && antes < cfg.meta ? "¡Meta de la semana cumplida!" : `Válido · ${des} de ${cfg.meta} esta semana`); }
+      if(des >= cfg.meta && antes < cfg.meta && mid===yo()?.id) celebrar(des); else toast(`Entreno válido. Vas ${des} de ${cfg.meta} esta semana.`); }
     avisar({tipo:"entreno", id:nuevo.id});
   }catch(err){ console.error(err); setStatus("No se pudo guardar. Inténtalo otra vez."); }
-  finally{ $("saveR").textContent = "Guardar"; $("saveR").disabled = !(fotoYo && fotoRel); }
+  finally{ $("saveR").textContent = "Guardar entreno"; $("saveR").disabled = !(fotoYo && fotoRel); }
 });
 function avisar(body){
   if(!session) return;
@@ -357,7 +399,7 @@ function avisar(body){
 let myEmail = "", cargado = false;
 const gate = {modo:null};
 function mostrarGate(){
-  $("joinBox").hidden = false; $("regBtn").hidden = true; $("view").innerHTML = "";
+  $("joinBox").hidden = false; $("tabs").hidden = true; $("view").innerHTML = "";
   if(gate.modo === "verificar"){
     $("gateT").textContent = "Confirma tu correo";
     $("gateMsg").textContent = `Te enviamos un correo a ${myEmail}. Ábrelo, toca el enlace de confirmación y vuelve aquí. Si no lo ves, revisa Spam.`;
@@ -378,7 +420,7 @@ async function autoVincular(){
   const m = miembros.find(x => (x.email||"").toLowerCase() === myEmail && !x.uid);
   if(!m || autoVincular.hecho) return;
   autoVincular.hecho = true;
-  try{ await fs.collection("miembros").doc(m.id).update({uid:myId}); toast(`¡Bienvenido, ${m.apodo}!`); }
+  try{ await fs.collection("miembros").doc(m.id).update({uid:myId}); toast(`Listo, ${m.apodo}. Ya estás en el club.`); }
   catch(err){ autoVincular.hecho = false; console.error(err); }
 }
 // Decide si mostrar "correo no autorizado": solo si no es admin y no puede leer la lista de correos.
@@ -400,10 +442,13 @@ const strip = m => { const {id, ...r} = m; return r; };
 
 /* ---------- acciones en las vistas ---------- */
 $("big").onclick = () => $("big").hidden = true;
-document.querySelector("nav").addEventListener("click", e=>{ const b=e.target.closest("[data-v]"); if(!b) return; vista=b.dataset.v; try{localStorage.setItem("vista",vista)}catch(_){}; history.replaceState(null,"","#"+vista); render(); });
+document.querySelector("nav.tabs").addEventListener("click", e=>{ const b=e.target.closest("[data-v]"); if(!b) return; irA(b.dataset.v); });
 $("view").addEventListener("click", async e=>{
   const t = e.target;
   const bg = t.closest("[data-big]"); if(bg){ $("bigImg").src = imgUrl(bg.dataset.big); $("big").hidden = false; return; }
+  if(t.closest("#verReglas")) return irA("reglas");
+  if(t.closest("#volverSemana")) return irA("semana");
+  if(t.closest("#muroReg")) return abrirReg();
   if(t.closest("#wPrev")){ semanaVer -= WEEK; return render(); }
   if(t.closest("#wNext")){ semanaVer = Math.min(weekStart(Date.now()), semanaVer + WEEK); return render(); }
   if(!db) return;
@@ -454,7 +499,7 @@ let subsFS = [];
 function escuchar(){
   const err = e => { console.error("FAM", e && e.code, e && e.message); if(e && e.code === "permission-denied"){ revisarAcceso(); return; } setStatus("Se perdió la conexión. Recarga la página."); };
   const on = (q, fn) => subsFS.push(q.onSnapshot(s => { fn(s); setStatus(""); render(); hidratar(); }, err));
-  on(fs.collection("miembros"), s => { miembros = s.docs.map(d=>({id:d.id, ...d.data()})).sort((a,b)=>(a.unido||0)-(b.unido||0)); cargado = true; autoVincular(); });
+  on(fs.collection("miembros"), s => { miembros = s.docs.map(d=>({id:d.id, ...d.data()})).sort((a,b)=>(a.unido||0)-(b.unido||0)); cargado = true; autoVincular(); if(yo() && !estadoNotif.ya){ estadoNotif.ya = true; estadoNotif(); } });
   on(fs.collection("entrenos").orderBy("ts","desc").limit(2000), s => entrenos = s.docs.map(d=>({id:d.id, ...d.data()})));
   on(fs.collection("estados"), s => { estados = {}; s.docs.forEach(d => estados[d.id] = {id:d.id, ...d.data()}); });
   on(fs.collection("pedidos"), s => pedidos = s.docs.map(d=>({id:d.id, ...d.data()})));
@@ -510,7 +555,7 @@ async function activarNotif(){
   try{
     const p = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
     if(p !== "granted"){ setStatus("Los avisos están bloqueados. Actívalos en los ajustes del navegador o del teléfono."); estadoNotif(); return; }
-    await suscribir(); localStorage.removeItem(OFF); toast("Avisos activados 🔔");
+    await suscribir(); localStorage.removeItem(OFF); toast("Avisos activados");
   }catch(err){ console.error(err); setStatus("No se pudieron activar los avisos."); }
   estadoNotif();
 }
@@ -532,9 +577,10 @@ async function estadoNotif(){
   // Activadas por defecto: si ya hay permiso y no las apagó, se suscribe solo.
   if(perm === "granted" && !apagado){ try{ await suscribir(); sub = true; }catch(e){ console.error(e); } }
   const on = !!sub && perm === "granted" && !apagado;
-  btn.textContent = perm === "denied" ? "🔕 Avisos bloqueados" : on ? "🔔 Avisos: activados" : "🔕 Avisos: apagados";
+  btn.querySelector("span").textContent = perm === "denied" ? "Avisos bloqueados en este teléfono" : on ? "Avisos activados (tocar para apagar)" : "Avisos apagados (tocar para activar)";
+  btn.querySelector("use").setAttribute("href", on ? "#i-bell" : "#i-belloff");
   btn.dataset.on = on ? "1" : "0";
-  inv.hidden = !(perm === "default" && !apagado && !invitoCerrado);
+  inv.hidden = !(perm === "default" && !apagado && !invitoCerrado && !!yo());
 }
 $("notifBtn").onclick = () => {
   if(Notification.permission === "denied"){ setStatus("Bloqueaste los avisos para esta página. Actívalos en los ajustes del navegador (candado junto a la dirección) o del teléfono."); return; }
@@ -552,7 +598,7 @@ function mostrarInstalar(){
   card.hidden = !(ios || promptInst);
 }
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); promptInst = e; mostrarInstalar(); });
-addEventListener("appinstalled", () => { promptInst = null; $("instalar").hidden = true; toast("¡Listo! Abre FAM Club desde el ícono"); });
+addEventListener("appinstalled", () => { promptInst = null; $("instalar").hidden = true; toast("Instalada. Abre FAM Club desde el ícono."); });
 $("instBtn").onclick = async () => { if(!promptInst) return; promptInst.prompt(); await promptInst.userChoice.catch(()=>{}); promptInst = null; mostrarInstalar(); };
 $("instNo").onclick = () => { try{ sessionStorage.setItem("famInstNo","1"); }catch(_){} $("instalar").hidden = true; };
 mostrarInstalar();
@@ -561,11 +607,11 @@ if("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catc
 function arrancarSesion(u){
   session = u; myId = u?.uid || null; db = u ? fs : null; myEmail = (u?.email || "").toLowerCase();
   gate.modo = null; cargado = false; autoVincular.hecho = false;
-  $("authForm").hidden = !!u; $("headActs").hidden = !u;
+  $("authForm").hidden = !!u;
   subsFS.forEach(f=>f()); subsFS = [];
-  if(!u){ $("notifInvite").hidden = true; miembros = []; entrenos = []; isAdmin = false; $("view").innerHTML = ""; $("joinBox").hidden = true; renderHead(); $("me").textContent = "Inicia sesión para entrar"; $("regBtn").hidden = true; return; }
+  if(!u){ $("notifInvite").hidden = true; miembros = []; entrenos = []; isAdmin = false; $("view").innerHTML = ""; $("joinBox").hidden = true; $("cuenta").hidden = true; renderHead(); $("me").textContent = ""; return; }
   if(!u.emailVerified){ gate.modo = "verificar"; $("me").textContent = myEmail; mostrarGate(); return; }
-  setStatus("Cargando…"); escuchar(); estadoNotif();
+  estadoNotif.ya = false; escuchar(); estadoNotif();
   $("iosHint").hidden = !(esIOS && !instalada);
 }
 /* ---------- arranque ---------- */
