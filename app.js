@@ -47,8 +47,10 @@ const setStatus = t => $("status").textContent = t;
 /* ---------- requerimientos del club (guía FAM Club) ---------- */
 const TIPOS = {
   gimnasio:{n:"Gimnasio", c:"#B07CFF", ic:"GYM", req:{min:45}, det:"Cualquier rutina en el gimnasio."},
-  casa:{n:"En casa", c:"#D6AE5B", ic:"CASA", req:{min:45, kcal:170}, det:"Rutina en casa: 45 minutos y 170 kcal."},
+  casa:{n:"En casa", c:"#D6AE5B", ic:"CASA", req:{min:45, kcal:175}, det:"Rutina en casa: 45 minutos y 175 kcal."},
   correr:{n:"Correr", c:"#5BD67A", ic:"RUN", req:{km:3}, det:"Aire libre o en cinta. El tiempo no importa."},
+  caminata:{n:"Caminata", c:"#9BD65B", ic:"WALK", req:{km:3}, det:"Caminata de al menos 3 km."},
+  trekking:{n:"Trekking", c:"#C98A5B", ic:"TREK", req:{km:3}, det:"Cerro o sendero, al menos 3 km."},
   otro:{n:"Otro deporte", c:"#FF8A3D", ic:"TRAIL", req:{km:3}, det:"Running, trail u otro deporte similar."},
   nadar:{n:"Nadar", c:"#4DA3FF", ic:"SWIM", req:{km:3}, det:"En piscina. El tiempo no importa."},
   bici:{n:"Ciclismo", c:"#E8C15A", ic:"BIKE", req:{km:12}, det:"El tiempo no importa."}
@@ -125,6 +127,26 @@ function racha(mid){
   while(ws >= inicioClub() && (diasDe(mid, ws) >= cfg.meta || estadoDe(mid, ws)==="comodin")){ n++; ws -= WEEK; }
   return n;
 }
+const kcalDe = e => num(e.kcal) || 0;
+const mismoMes = (ts, ref = new Date()) => { const d = new Date(ts); return d.getMonth()===ref.getMonth() && d.getFullYear()===ref.getFullYear(); };
+// Íconos de medallas (trazos SVG 24x24)
+const MICO = {
+  uno:'<path d="M12 7v10M9.5 9.5 12 7"/>', num:'', fuego:'<path d="M12 4c1 3 4 4.5 4 8a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 0-7z"/>',
+  cal:'<rect x="5" y="6" width="14" height="13" rx="2"/><path d="M5 10h14M9 4v3M15 4v3"/>', sol:'<circle cx="12" cy="13" r="3.5"/><path d="M12 5v2M5.5 13h-2M20.5 13h-2M7 8 5.8 6.8M17 8l1.2-1.2M4 18h16"/>',
+  ruta:'<path d="M8 20 10.5 4M16 20 13.5 4M12 7v1.5M12 11v1.5M12 15v1.5"/>', mix:'<path d="M4 7h4l8 10h4M4 17h4l2.5-3M16 7h4M14 10l2-3"/>',
+  vb:'<path d="m6 12.5 4 4 8-9"/>', horno:'<path d="M12 4c1 3 4 4.5 4 8a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 0-7z"/><path d="M7 20h10"/>',
+  volcan:'<path d="M3 20 9 9h6l6 11zM10 9l1-3M14 9l-1-3M12 6V3"/>', rayo:'<path d="M13 3 6 13h5l-1 8 7-10h-5z"/>', pie:'<path d="M9 4c2 0 3 2 3 5s-1 5-3 5-3-2-3-5 1-5 3-5zM15 11c1.7 0 2.5 1.5 2.5 3.5S16.7 18 15 18s-2.5-1.5-2.5-3.5S13.3 11 15 11z"/>',
+  monte:'<path d="M3 19 9 9l3 4 3-5 6 11z"/>', corona:'<path d="M4 17 5 8l4 4 3-6 3 6 4-4 1 9z"/>', pozo:'<ellipse cx="12" cy="8" rx="7" ry="2.5"/><path d="M5 8v8c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V8"/>'
+};
+function medallaSVG(ico, on, txt){
+  const g = on ? "#C9A24E" : "#2A2620", t = on ? "#1A1406" : "#8F887C";
+  return `<svg viewBox="0 0 64 72" class="msvg" aria-hidden="true">
+    <path d="M22 44 16 70l10-6 6 7 4-25M42 44l6 26-10-6-6 7" fill="${on?"#8E6F2E":"#1C1A17"}"/>
+    <circle cx="32" cy="30" r="24" fill="${g}"/><circle cx="32" cy="30" r="19" fill="none" stroke="${t}" stroke-opacity=".35" stroke-width="1.5" stroke-dasharray="2 3"/>
+    ${txt ? `<text x="32" y="36.5" text-anchor="middle" font-family="Oswald,Arial Narrow,sans-serif" font-weight="700" font-size="${txt.length>3?13:17}" fill="${t}">${txt}</text>`
+          : `<g transform="translate(17 15) scale(1.25)" fill="none" stroke="${t}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${MICO[ico]||""}</g>`}
+  </svg>`;
+}
 function medallas(mid){
   const es = entrenos.filter(e=>e.mid===mid && valido(e)), dias = new Set(es.map(e=>dayKey(e.ts))).size, r = racha(mid);
   const maxSem = Math.max(0, ...[...new Set(es.map(e=>weekStart(e.ts)))].map(ws=>diasDe(mid, ws)));
@@ -132,13 +154,32 @@ function medallas(mid){
   const vbDados = me?.uid ? entrenos.filter(e=>e.ok && e.ok[me.uid]).length : 0;
   const km = es.reduce((t,e)=>t+(num(e.km)||0),0);
   const tipos = new Set(es.map(e=>e.tipo)).size;
+  const kcalSem = Math.max(0, ...[...new Set(es.map(e=>weekStart(e.ts)))].map(ws=>es.filter(e=>weekStart(e.ts)===ws).reduce((t,e)=>t+kcalDe(e),0)));
+  const kcalMes = Math.max(0, ...[...new Set(es.map(e=>{ const d=new Date(e.ts); return d.getFullYear()*12+d.getMonth(); }))].map(k=>es.filter(e=>{ const d=new Date(e.ts); return d.getFullYear()*12+d.getMonth()===k; }).reduce((t,e)=>t+kcalDe(e),0)));
+  const turbo = es.some(e=>num(e.min)>=20 && kcalDe(e)/num(e.min) >= 10);
+  const kmCamina = es.filter(e=>e.tipo==="caminata"||e.tipo==="trekking").reduce((t,e)=>t+(num(e.km)||0),0);
   return [
-    ["1","Primer entreno", dias>=1], ["10","10 entrenos", dias>=10], ["50","50 entrenos", dias>=50], ["100","100 entrenos", dias>=100],
-    ["4S","Racha de 4 semanas", r>=4], ["12S","Racha de 12 semanas", r>=12],
-    ["6D","Semana de 6 días", maxSem>=6], ["AM","Madrugador (antes de las 7)", es.some(e=>new Date(e.ts).getHours()<7)],
-    ["100K","100 km acumulados", km>=100], ["MIX","Todoterreno: 3 actividades", tipos>=3],
-    ["VB","Hinchada: 20 vistos buenos", vbDados>=20]
-  ].map(([i,n,on])=>({i,n,on}));
+    ["uno","Primer entreno", dias>=1, "1"], ["num","10 entrenos", dias>=10, "10"], ["num","50 entrenos", dias>=50, "50"], ["num","100 entrenos", dias>=100, "100"],
+    ["fuego","Racha de 4 semanas", r>=4, "4S"], ["fuego","Racha de 12 semanas", r>=12, "12S"],
+    ["cal","Semana de 6 días", maxSem>=6], ["sol","Madrugador: antes de las 7", es.some(e=>new Date(e.ts).getHours()<7)],
+    ["ruta","100 km acumulados", km>=100], ["mix","Todoterreno: 3 actividades", tipos>=3],
+    ["vb","Hinchada: 20 vistos buenos", vbDados>=20],
+    ["horno","Horno: 1.000 kcal en una semana", kcalSem>=1000], ["volcan","Volcán: 5.000 kcal en un mes", kcalMes>=5000],
+    ["rayo","Turbo: 10 kcal por minuto", turbo], ["pie","Caminante: 30 km caminando", kmCamina>=30]
+  ].map(([ico,n,on,txt])=>({ico,n,on,txt}));
+}
+// Títulos del mes: quién lidera cada cosa (incluye uno en broma)
+function titulosMes(){
+  const now = new Date(), es = entrenos.filter(e=>valido(e) && mismoMes(e.ts, now));
+  const por = (f) => miembros.map(m=>({m, v:f(m.id)})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v)[0];
+  const sin = mid => { let n = 0, max = 0; cerradas().forEach(w => { if((miembros.find(x=>x.id===mid)?.unido||0) >= w+WEEK) return; const ok = diasDe(mid,w) >= cfg.meta || estadoDe(mid,w)==="perdonado"; n = ok ? 0 : n+1; max = Math.max(max,n); }); return max; };
+  return [
+    ["horno","Más calorías del mes", por(mid=>es.filter(e=>e.mid===mid).reduce((t,e)=>t+kcalDe(e),0)), v=>`${Math.round(v).toLocaleString("es-PE")} kcal`],
+    ["pie","El más caminador", por(mid=>es.filter(e=>e.mid===mid && (e.tipo==="caminata"||e.tipo==="trekking")).reduce((t,e)=>t+(num(e.km)||0),0)), v=>`${Math.round(v*10)/10} km`],
+    ["rayo","Más intenso", por(mid=>Math.max(0,...es.filter(e=>e.mid===mid && num(e.min)>=20).map(e=>kcalDe(e)/num(e.min)))), v=>`${Math.round(v*10)/10} kcal por minuto`],
+    ["corona","Racha más larga", por(mid=>racha(mid)), v=>`${v} ${v===1?"semana":"semanas"}`],
+    ["pozo","Patrocinador del pozo", por(sin), v=>`${v} ${v===1?"semana":"semanas"} seguidas sin cumplir`]
+  ].map(([ico,n,x,fmt])=>({ico,n,x,fmt}));
 }
 
 /* ---------- cabecera ---------- */
@@ -197,7 +238,7 @@ function vSemana(){
   let hero = "";
   if(me){
     const d = diasDe(me.id, ws), r = racha(me.id), falta = Math.max(0, meta-d);
-    const txt = d>=meta ? "Semana cumplida." : actual ? `Te ${falta===1?"falta 1 entreno":`faltan ${falta} entrenos`} para no poner al pozo.` : cerrada ? (estadoDe(me.id, ws)==="comodin" ? "Usaste tu comodín." : `No llegaste a ${meta}.`) : "";
+    const txt = d>=meta ? "Semana cumplida." : actual ? `Te ${falta===1?"falta 1 entreno":`faltan ${falta} entrenos`} para no poner al pozo.` : cerrada ? `No llegaste a ${meta}.` : "";
     hero = `<section class="hero">
       <div class="hero-top"><div class="big">${d}<small>de ${meta}</small></div>${r>0?`<span class="note">${r===1?"1 semana cumplida":`${r} semanas seguidas`}</span>`:""}</div>
       ${segs(d, meta)}
@@ -210,18 +251,15 @@ function vSemana(){
     const antesInicio = ws < inicioClub();
     let st;
     if(d >= meta) st = `<small class="okc">Cumplió</small>`;
-    else if(est==="comodin") st = `<small class="gold">Comodín</small>`;
     else if(est==="perdonado") st = `<small>Perdonado</small>`;
     else if(cerrada && !antesInicio) st = `<small class="debt">${est==="pagado"?"Multa pagada":"Debe "+money(multa)}</small>`;
-    else if(ped) st = `<small class="gold">Pidió comodín</small>`;
     else if(cerrada) st = `<small>Antes de la app</small>`;
     else st = `<small>Falta${meta-d===1?"":"n"} ${meta-d}</small>`;
     const emp = empujones.filter(x=>x.mid===m.id).length, yaEmp = empujones.some(x=>x.mid===m.id && x.de===myId);
     if(emp && actual && d < meta) st = st.replace("</small>", `, ${emp} ${emp===1?"empujón":"empujones"}</small>`);
     const pushBtn = actual && me && m.id!==me.id && d < meta && hoyIdx >= 3 ? `<div class="adm"><button class="push press" data-push="${esc(m.id)}" ${yaEmp?"disabled":""}>${ico("push")}${yaEmp?"Ya lo empujaste":"Empujar"}</button></div>` : "";
-    const adminBtns = isAdmin && d < meta && !antesInicio && (cerrada || ped || est) ? `<div class="adm">
+    const adminBtns = isAdmin && d < meta && !antesInicio && (cerrada || est) ? `<div class="adm">
         ${cerrada && !est ? `<button class="btn sm" data-est="pagado" data-mid="${esc(m.id)}">Marcar pagado</button>` : ""}
-        ${est!=="comodin" && (cerrada || ped) ? `<button class="btn sm" data-est="comodin" data-mid="${esc(m.id)}">${ped?"Aprobar comodín":"Dar comodín"}</button>` : ""}
         ${cerrada && !est ? `<button class="btn sm" data-est="perdonado" data-mid="${esc(m.id)}">Perdonar</button>` : ""}
         ${est ? `<button class="btn sm ghost" data-est="" data-mid="${esc(m.id)}">Deshacer</button>` : ""}
       </div>` : "";
@@ -233,8 +271,6 @@ function vSemana(){
       ${adminBtns}
     </div>`;
   }).join("");
-  const yaPedi = me && (pedidos.some(p=>p.mid===me.id && p.ws===ws) || estadoDe(me.id, ws)==="comodin");
-  const mesUsados = me ? [...pedidos.filter(p=>p.mid===me.id).map(p=>p.ws), ...Object.values(estados).filter(x=>x.estado==="comodin" && x.id.endsWith("_"+me.id)).map(x=>Number(x.id.split("_")[0]))].filter(w=>new Date(w).getMonth()===new Date(ws).getMonth()).length : 0;
   $("view").innerHTML = `
     ${hero}
     ${clubHtml(ws, actual)}
@@ -242,7 +278,6 @@ function vSemana(){
       <div class="wk"><button class="iconbtn" id="wPrev" aria-label="Semana anterior">${ico("l")}</button><div class="lbl"><b>${actual?"Esta semana":"Semana cerrada"}</b><span class="note">${fmtWeek(ws)}</span></div><button class="iconbtn" id="wNext" aria-label="Semana siguiente" ${actual?"disabled":""}>${ico("r")}</button></div>
       ${miembros.length ? `<div class="board"><div class="bhead"><span></span>${letras.map(l=>`<span>${l}</span>`).join("")}<span style="text-align:right">Días</span></div>${rows}</div>` : `<p class="muted">Todavía no hay miembros.</p>`}
     </section>
-    ${me && actual && diasDe(me.id, ws) < meta && !yaPedi ? `<section class="sec"><button class="btn ghost press" id="pedirC" ${mesUsados>=1?"disabled":""}>Pedir comodín esta semana</button><p class="note">${mesUsados>=1?"Ya usaste tu comodín de este mes.":"Uno al mes, por enfermedad o viaje. Lo aprueba el administrador."}</p></section>` : ""}
     <p class="note">Cada lunes se cierra la semana anterior. Quien no llegó a ${meta} pone ${money(multa)} al pozo. <button class="link" id="verReglas" style="min-height:0">Ver reglas</button></p>`;
 }
 function rachaClub(){
@@ -277,6 +312,7 @@ function vMuro(){
         <div class="act"><i class="dot" style="--c:${t.c}"></i><span>${esc(t.n)}</span>${dat?`<span class="muted">${dat}</span>`:""}</div>
         ${e.anulado ? `<p class="bad">Anulado por el administrador</p>` : f.length ? `<p class="bad">No cuenta: falta ${esc(f.join(", "))}</p>` : ""}
         ${e.nota ? `<p>${esc(e.nota)}</p>` : ""}
+        ${e.ia && e.ia.editado ? `<p class="note">Números corregidos a mano</p>` : e.ia && !e.ia.esReloj ? `<p class="note">La IA no reconoció un reloj en la foto</p>` : ""}
         <div class="row">
           ${mio ? `<span class="note">${n} ${n===1?"visto bueno":"vistos buenos"}</span><button class="btn sm ghost" data-del="${esc(e.id)}" style="margin-left:auto">Borrar</button>` :
             myId ? `<button class="vb press" data-vb="${esc(e.id)}" aria-pressed="${di}" aria-label="${di?"Quitar visto bueno":"Dar visto bueno"}"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5"/></svg>Visto bueno<span class="num">${n||""}</span></button>` : ""}
@@ -344,22 +380,29 @@ function vPozo(){
 }
 function vRanking(){
   const ws = weekStart(Date.now()), now = new Date();
-  const mes = mid => new Set(entrenos.filter(e=>e.mid===mid && valido(e) && new Date(e.ts).getMonth()===now.getMonth() && new Date(e.ts).getFullYear()===now.getFullYear()).map(e=>dayKey(e.ts))).size;
+  const mes = mid => new Set(entrenos.filter(e=>e.mid===mid && valido(e) && mismoMes(e.ts, now)).map(e=>dayKey(e.ts))).size;
+  const kcalMes = mid => entrenos.filter(e=>e.mid===mid && valido(e) && mismoMes(e.ts, now)).reduce((t,e)=>t+kcalDe(e),0);
   const total = mid => new Set(entrenos.filter(e=>e.mid===mid && valido(e)).map(e=>dayKey(e.ts))).size;
-  const data = miembros.map(m=>({m, s:diasDe(m.id, ws), mes:mes(m.id), r:racha(m.id), t:total(m.id)})).sort((a,b)=>b.mes-a.mes || b.s-a.s);
+  const data = miembros.map(m=>({m, s:diasDe(m.id, ws), mes:mes(m.id), r:racha(m.id), t:total(m.id), k:kcalMes(m.id)})).sort((a,b)=>b.mes-a.mes || b.k-a.k || b.s-a.s);
   const maxMes = Math.max(0, ...data.map(x=>x.mes));
   const mesNom = now.toLocaleDateString("es-PE",{month:"long"}).toLowerCase();
+  const tit = titulosMes();
+  const kfmt = k => k>=1000 ? (Math.round(k/100)/10)+"k" : Math.round(k);
   $("view").innerHTML = `
     <section class="sec">
       <h2>Ranking de ${mesNom}</h2>
-      ${data.length ? `<div class="rk h"><span></span><span></span><span>Semana</span><span>Mes</span><span>Racha</span></div>
-        ${data.map((x,i)=>`<div class="rk"><span class="pos ${i===0&&x.mes>0?"first":""}">${i+1}</span><span class="nm">${esc(x.m.apodo)}<i class="rb ${i===0&&x.mes>0?"first":""}" style="width:${maxMes?Math.max(4,x.mes/maxMes*100):4}%"></i></span><span class="n">${x.s}</span><span class="n">${x.mes}</span><span class="n">${x.r}</span></div>`).join("")}
-        <p class="note" style="margin-top:8px">Entrenos válidos, uno por día. Racha: semanas seguidas cumpliendo.</p>` : `<p class="muted">Sin miembros todavía.</p>`}
+      ${data.length ? `<div class="rk h"><span></span><span></span><span>Semana</span><span>Mes</span><span>Kcal</span><span>Racha</span></div>
+        ${data.map((x,i)=>`<div class="rk"><span class="pos ${i===0&&x.mes>0?"first":""}">${i+1}</span><span class="nm">${esc(x.m.apodo)}<i class="rb ${i===0&&x.mes>0?"first":""}" style="width:${maxMes?Math.max(4,x.mes/maxMes*100):4}%"></i></span><span class="n">${x.s}</span><span class="n">${x.mes}</span><span class="n">${kfmt(x.k)}</span><span class="n">${x.r}</span></div>`).join("")}
+        <p class="note" style="margin-top:8px">Entrenos válidos, uno por día. Kcal: calorías del mes que leyó la IA. Racha: semanas seguidas cumpliendo.</p>` : `<p class="muted">Sin miembros todavía.</p>`}
+    </section>
+    <section class="sec">
+      <h2>Títulos del mes</h2>
+      <div class="titulos">${tit.map(t=>`<div class="tit ${t.x?"":"vacio"}">${medallaSVG(t.ico, !!t.x)}<div><b>${esc(t.n)}</b><span>${t.x ? `${esc(t.x.m.apodo)}, ${esc(t.fmt(t.x.v))}` : "Nadie todavía"}</span></div></div>`).join("")}</div>
     </section>
     <section class="sec">
       <h2>Medallas</h2>
-      ${data.map((x,i)=>{ const ms = medallas(x.m.id), k = ms.filter(v=>v.on).length; return `<details class="mm" ${x.m.id===yo()?.id?"open":""}><summary><b>${esc(x.m.apodo)}</b><span class="note">${k} de ${ms.length}, ${x.t} entrenos</span></summary>
-        <div class="medals">${ms.map(v=>`<span class="medal ${v.on?"on":""}"><i>${esc(v.i)}</i>${esc(v.n)}</span>`).join("")}</div></details>`; }).join("") || `<p class="muted">Sin miembros todavía.</p>`}
+      ${data.map(x=>{ const ms = medallas(x.m.id), k = ms.filter(v=>v.on).length; return `<details class="mm" ${x.m.id===yo()?.id?"open":""}><summary><b>${esc(x.m.apodo)}</b><span class="note">${k} de ${ms.length}, ${x.t} entrenos</span></summary>
+        <div class="medals">${ms.map(v=>`<span class="medal ${v.on?"on":""}">${medallaSVG(v.ico, v.on, v.txt)}<span>${esc(v.n)}</span></span>`).join("")}</div></details>`; }).join("") || `<p class="muted">Sin miembros todavía.</p>`}
     </section>`;
 }
 function vReglas(){
@@ -378,28 +421,52 @@ function vReglas(){
         <li>Una foto del reloj donde se vea el tiempo o la distancia. En casa, también las kcal.</li>
         <li>Cuenta un entreno por día. Dos el mismo día suman uno.</li>
         <li>Cada lunes se revisa la semana anterior. Quien no llegó a ${cfg.meta} pone ${money(multa)} al pozo.</li>
-        <li>Un comodín al mes por enfermedad o viaje, aprobado por el administrador.</li>
+        <li>La foto del reloj la lee una IA: saca los minutos, la distancia y las calorías. Si se equivoca, puedes corregir los números.</li>
       </ol>
     </section>`;
 }
 
 /* ---------- formulario de registro ---------- */
 $("tipoR").innerHTML = Object.entries(TIPOS).map(([k,t])=>`<option value="${k}">${esc(t.n)}</option>`).join("");
-$("tipoChips").innerHTML = Object.entries(TIPOS).map(([k,t],i)=>`<button type="button" class="chip" data-tipo="${k}" aria-pressed="${i===0}"><b>${esc(t.n)}</b><span>${esc(reqTxt(t.req))}</span><svg class="ck" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5"/></svg></button>`).join("");
+$("tipoChips").innerHTML = Object.entries(TIPOS).map(([k,t],i)=>`<button type="button" class="chip" data-tipo="${k}" aria-pressed="${i===0}"><b>${esc(t.n)}</b><svg class="ck" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5"/></svg></button>`).join("");
 $("tipoChips").addEventListener("click", e=>{
   const b = e.target.closest("[data-tipo]"); if(!b) return;
   $("tipoR").value = b.dataset.tipo;
   $("tipoChips").querySelectorAll("[data-tipo]").forEach(x=>x.setAttribute("aria-pressed", x===b));
   syncForm();
 });
+/* lectura del reloj con IA (ia.js) */
+let iaRes = null, iaLeyendo = false, iaEditado = false;
+function datosIA(){
+  const t = TIPOS[$("tipoR").value], v = {min:num($("minR").value), km:num($("kmR").value), kcal:num($("kcalR").value)};
+  const celda = (k, et, u) => { if(v[k]==null && !t.req[k]) return ""; const req = t.req[k], ok = req ? (v[k]||0) >= req : null;
+    return `<div class="${ok===null?"":ok?"ok":"no"}"><b>${v[k]==null?"–":esc(v[k])}</b><span>${et}${req?` (mín. ${req}${u})`:""}</span></div>`; };
+  $("iaDatos").innerHTML = celda("min","Minutos"," min") + celda("km","Km"," km") + celda("kcal","Kcal"," kcal");
+}
+async function leerIA(blob){
+  iaRes = null; iaEditado = false; iaLeyendo = true;
+  const box = $("iaBox"); box.hidden = false; box.classList.add("cargando"); $("iaT").textContent = "Leyendo tu reloj"; $("iaDatos").innerHTML = ""; $("iaNota").textContent = "La IA saca los minutos, la distancia y las calorías de la foto.";
+  $("iaEditar").hidden = true; $("iaEdit").hidden = true; $("saveR").disabled = true; $("saveR").textContent = "Leyendo el reloj";
+  try{
+    if(!window.leerReloj) await new Promise((ok, mal) => { addEventListener("ia-lista", ok, {once:true}); setTimeout(()=>mal(new Error("sin IA")), 6000); });
+    const r = await window.leerReloj(blob, TIPOS[$("tipoR").value].n);
+    iaRes = r; $("minR").value = r.min ?? ""; $("kmR").value = r.km ?? ""; $("kcalR").value = r.kcal ?? "";
+    const visto = TIPOS[r.tipo];
+    $("iaT").textContent = r.esReloj ? "La IA leyó tu reloj" : "No parece la foto de un reloj";
+    $("iaNota").textContent = [r.nota, visto && r.tipo !== $("tipoR").value ? `La pantalla parece de ${visto.n}.` : ""].filter(Boolean).join(" ");
+    $("iaEditar").hidden = false;
+  }catch(err){
+    console.error(err); $("iaT").textContent = "No se pudo leer la foto";
+    $("iaNota").textContent = "Escribe los números a mano. El administrador los puede revisar."; $("iaEdit").hidden = false;
+  }finally{
+    iaLeyendo = false; box.classList.remove("cargando"); $("saveR").disabled = false; $("saveR").textContent = "Guardar entreno"; syncForm();
+  }
+}
+$("iaEditar").onclick = () => { $("iaEdit").hidden = false; $("iaEditar").hidden = true; mv($("iaEdit"),[{opacity:0, transform:"translateY(-6px)"},{opacity:1, transform:"none"}],{duration:220}); };
+["minR","kmR","kcalR"].forEach(id => $(id).addEventListener("input", () => { iaEditado = true; }));
 function syncForm(){
-  const t = TIPOS[$("tipoR").value];
-  $("minBox").hidden = !t.req.min && $("tipoR").value!=="gimnasio";
-  $("kmBox").hidden = !t.req.km; $("kcalBox").hidden = !t.req.kcal;
-  const e = {tipo:$("tipoR").value, min:$("minR").value, km:$("kmR").value, kcal:$("kcalR").value, foto:fotoYo?1:0, fotoReloj:fotoRel?1:0};
-  const f = faltan(e);
-  $("reqR").className = f.length ? "" : "okc";
-  $("reqR").textContent = f.length ? `Para que cuente: ${reqTxt(t.req)} y las 2 fotos. Falta ${f.join(", ")}.` : "Cumple el mínimo. Cuenta para la semana.";
+  if(!$("iaBox").hidden) datosIA();
+  $("reqR").textContent = ""; $("reqR").className = "";
   ["phYo","phRel"].forEach(id=>{ const ok = id==="phYo" ? fotoYo : fotoRel; if(ok) $(id).classList.remove("err"); });
 }
 $("regForm").addEventListener("input", syncForm);
@@ -411,7 +478,7 @@ function abrirReg(){
 }
 $("regBtn").onclick = abrirReg;
 const SHOT = {phYo:`${ico("cam")}<span>Foto tuya</span>`, phRel:`${ico("watch")}<span>Foto del reloj</span>`};
-function closeR(){ cerrarHoja($("regForm"), ()=>{ $("regForm").reset(); fotoYo = fotoRel = null; $("phYo").innerHTML = SHOT.phYo; $("phRel").innerHTML = SHOT.phRel; ["phYo","phRel"].forEach(id=>$(id).classList.remove("err")); $("tipoChips").querySelectorAll("[data-tipo]").forEach((x,i)=>x.setAttribute("aria-pressed", i===0)); $("saveR").disabled = false; }); }
+function closeR(){ cerrarHoja($("regForm"), ()=>{ $("regForm").reset(); fotoYo = fotoRel = null; iaRes = null; $("iaBox").hidden = true; $("phYo").innerHTML = SHOT.phYo; $("phRel").innerHTML = SHOT.phRel; ["phYo","phRel"].forEach(id=>$(id).classList.remove("err")); $("tipoChips").querySelectorAll("[data-tipo]").forEach((x,i)=>x.setAttribute("aria-pressed", i===0)); $("saveR").disabled = false; }); }
 $("cancelR").onclick = closeR;
 async function pick(input, ph, set){
   const f = input.files?.[0]; if(!f) return; ph.innerHTML = `<span>Cargando foto</span>`;
@@ -438,9 +505,9 @@ const ORDEN = ["semana","muro","pozo","ranking","reglas"];
 function irA(v){ const dir = Math.sign(ORDEN.indexOf(v) - ORDEN.indexOf(vista)); vista = v; try{localStorage.setItem("vista",vista)}catch(_){}; history.replaceState(null,"","#"+vista); render(); scrollTo(0,0);
   if(dir) mv($("view"),[{opacity:0, transform:`translateX(${dir*12}px)`},{opacity:1, transform:"none"}],{duration:220}); }
 $("fotoYo").addEventListener("change", e=>pick(e.target, $("phYo"), b=>fotoYo=b));
-$("fotoRel").addEventListener("change", e=>pick(e.target, $("phRel"), b=>fotoRel=b));
+$("fotoRel").addEventListener("change", async e=>{ await pick(e.target, $("phRel"), b=>fotoRel=b); if(fotoRel) leerIA(fotoRel); });
 $("regForm").addEventListener("submit", async e=>{
-  e.preventDefault(); if(!db) return;
+  e.preventDefault(); if(!db || iaLeyendo) return;
   if(!fotoYo || !fotoRel){
     [["phYo",fotoYo,"Falta tu foto"],["phRel",fotoRel,"Falta la foto del reloj"]].forEach(([id,ok,msg])=>{ if(ok) return; const p = $(id); p.classList.add("err"); p.querySelector("span") && (p.querySelector("span").textContent = msg);
       mv(p,[{transform:"translateX(0)"},{transform:"translateX(-8px)"},{transform:"translateX(7px)"},{transform:"translateX(-5px)"},{transform:"translateX(3px)"},{transform:"translateX(0)"}],{duration:320, easing:"ease-in-out", fill:"none"}); });
@@ -450,7 +517,8 @@ $("regForm").addEventListener("submit", async e=>{
   try{
     const subir = async blob => { const d = await aDataURL(blob); const ref = fs.collection("fotos").doc(); await ref.set({d, uid:myId}); fotoCache[ref.id] = d; return ref.id; };
     const [a, b] = [await subir(fotoYo), await subir(fotoRel)];
-    const d = {mid, tipo:$("tipoR").value, min:num($("minR").value), km:num($("kmR").value), kcal:num($("kcalR").value), nota:$("notaR").value.trim(), foto:a, fotoReloj:b, ok:{}, anulado:false, por:myId, ts:Date.now()};
+    const d = {mid, tipo:$("tipoR").value, min:num($("minR").value), km:num($("kmR").value), kcal:num($("kcalR").value), nota:$("notaR").value.trim(), foto:a, fotoReloj:b, ok:{}, anulado:false, por:myId, ts:Date.now(),
+      ia: iaRes ? {min:iaRes.min, km:iaRes.km, kcal:iaRes.kcal, tipo:iaRes.tipo, esReloj:iaRes.esReloj, confianza:iaRes.confianza, modelo:iaRes.modelo, editado:iaEditado} : null};
     const ws = weekStart(Date.now()), antes = diasDe(mid, ws);
     const ref = fs.collection("entrenos").doc(); await ref.set(d);
     const nuevo = {id:ref.id, ...d};
@@ -550,7 +618,6 @@ $("view").addEventListener("click", async e=>{
     }
     const ul = t.closest("[data-unlink]");
     if(ul && isAdmin){ await fs.collection("miembros").doc(ul.dataset.unlink).update({uid:null}); return; }
-    if(t.closest("#pedirC") && yo()){ await fs.collection("pedidos").add({mid:yo().id, ws:weekStart(Date.now()), uid:myId, ts:Date.now()}); toast("Comodín pedido. El administrador lo revisará."); return; }
   }catch(err){ console.error(err); setStatus("No se pudo guardar: " + (err.message||"revisa tu conexión")); }
 });
 $("view").addEventListener("submit", async e=>{

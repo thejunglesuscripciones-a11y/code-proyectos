@@ -49,8 +49,8 @@ const weekStart = ts => { const d = local(ts); const dow = (d.getUTCDay() + 6) %
 const dayKey = ts => local(ts).toISOString().slice(0, 10);
 
 /* ---------- requerimientos (igual que en app.js) ---------- */
-const REQ = { gimnasio:{min:45}, casa:{min:45,kcal:170}, correr:{km:3}, otro:{km:3}, nadar:{km:3}, bici:{km:12} };
-const NOMBRE = { gimnasio:"Gimnasio", casa:"En casa", correr:"Correr", otro:"Otro deporte", nadar:"Nadar", bici:"Ciclismo" };
+const REQ = { gimnasio:{min:45}, casa:{min:45,kcal:175}, correr:{km:3}, caminata:{km:3}, trekking:{km:3}, otro:{km:3}, nadar:{km:3}, bici:{km:12} };
+const NOMBRE = { gimnasio:"Gimnasio", casa:"En casa", correr:"Correr", caminata:"Caminata", trekking:"Trekking", otro:"Otro deporte", nadar:"Nadar", bici:"Ciclismo" };
 function valido(e){
   const r = REQ[e.tipo]; if (!r || e.anulado || !e.foto || !e.fotoReloj) return false;
   if (r.min && (Number(e.min) || 0) < r.min) return false;

@@ -1,4 +1,4 @@
-// Tareas programadas (vercel.json): sábado = recordatorio a quien le falta; lunes = resumen de la semana cerrada.
+// Tareas programadas (vercel.json): sábado = recordatorio a quien le falta; lunes 00:00 (Lima) = cierre de la semana con multas y avisos.
 // Necesita la variable FIREBASE_SERVICE_ACCOUNT (el JSON de una cuenta de servicio del proyecto).
 const { cliente, enviar, diasSemana, weekStart, local, WEEK } = require("./_lib");
 
@@ -37,14 +37,22 @@ module.exports = async (req, res) => {
     if (tipo === "cierre") {
       const ws = hoyWs - WEEK;
       if (cfg?.inicio && ws < Number(cfg.inicio)) return res.json({ omitido: "antes del inicio" });
-      const libre = new Set(estados.filter(x => x.id.startsWith(ws + "_") && (x.estado === "comodin" || x.estado === "perdonado")).map(x => x.id.split("_")[1]));
+      const libre = new Set(estados.filter(x => x.id.startsWith(ws + "_") && x.estado === "perdonado").map(x => x.id.split("_")[1]));
       const activos = miembros.filter(m => (m.unido || 0) < ws + WEEK);
       const fallan = activos.filter(m => diasSemana(entrenos, m.id, ws) < meta && !libre.has(m.id));
       const body = fallan.length
         ? `${activos.length - fallan.length} de ${activos.length} cumplieron. Multa de US$ ${multa}: ${fallan.map(m => m.apodo).join(", ")}. Al pozo: US$ ${fallan.length * multa}.`
         : `¡Semana perfecta! Los ${activos.length} cumplieron 🏆`;
-      const n = await enviar(subs, { title: "📊 Semana cerrada", body, tag: "cierre-" + ws, url: "/#pozo" }, borrar);
-      return res.json({ enviados: n });
+      let n = 0;
+      // Aviso personal a cada uno que no cumplió (la multa ya se suma sola en el pozo de la app).
+      for (const m of fallan) {
+        if (!m.uid) continue;
+        const d = diasSemana(entrenos, m.id, ws);
+        n += await enviar(subs.filter(s => s.uid === m.uid), { title: "FAM Club · Multa", body: `${m.apodo}, la semana cerró con ${d} de ${meta} entrenos. Se sumaron US$ ${multa} a tu cuenta del pozo.`, tag: "multa-" + ws, url: "/#pozo" }, borrar);
+      }
+      // Resumen para todo el grupo (los multados también lo ven).
+      n += await enviar(subs, { title: "Semana cerrada", body, tag: "cierre-" + ws, url: "/#pozo" }, borrar);
+      return res.json({ enviados: n, multados: fallan.map(m => m.apodo) });
     }
     res.status(400).json({ error: "tipo desconocido" });
   } catch (err) {

@@ -6,7 +6,7 @@
     },
     {
       "path": "/api/cron?tipo=cierre",
-      "schedule": "0 14 * * 1"
+      "schedule": "0 5 * * 1"
     }
   ],
   "headers": [

@@ -152,23 +152,30 @@ main{padding:16px var(--pad) calc(var(--tabh) + var(--bot) + 32px);max-width:640
 .line .sub summary::-webkit-details-marker{display:none}
 label.f{display:grid;gap:6px;font-size:14px;color:var(--muted)}
 label.f input,label.f select,label.f textarea,.inp{font-size:16px;color:var(--ink);background:var(--raise);border:1px solid transparent;border-radius:var(--r-ctl);padding:0 12px;min-height:48px;width:100%}
+label.f textarea{padding:12px;resize:vertical;font:inherit;font-size:16px;line-height:1.4}
 label.f input:focus,.inp:focus{border-color:var(--gold);outline:0}
 .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
 .memf{display:grid;gap:10px;padding:16px 0;border-top:1px solid var(--hair)}
 
 /* ranking */
-.rk{display:grid;grid-template-columns:32px minmax(0,1fr) repeat(3,52px);gap:8px;align-items:center;padding:12px 0;border-top:1px solid var(--hair)}
+.rk{display:grid;grid-template-columns:28px minmax(0,1fr) repeat(4,44px);gap:8px;align-items:center;padding:12px 0;border-top:1px solid var(--hair)}
 .rk.h{border-top:0;padding:0 0 6px;font-size:var(--t-note);color:var(--muted)}
 .rk .pos{font:700 22px "Oswald",sans-serif;color:var(--muted)}
 .rk .pos.first{color:var(--gold)}
 .rk .nm{font:500 18px "Oswald",sans-serif}
 .rk .n{font:700 20px "Oswald",sans-serif;text-align:right;font-variant-numeric:tabular-nums}
 .rk.h span{text-align:right}.rk.h span:nth-child(2){text-align:left}
-.medals{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;margin-top:8px}
+.medals{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:12px 8px;margin-top:8px}
 .medal{display:grid;justify-items:center;gap:4px;text-align:center;font-size:11px;line-height:1.2;color:var(--muted)}
-.medal i{width:44px;height:44px;border-radius:50%;border:2px solid var(--hair);display:grid;place-items:center;font:700 13px "Oswald",sans-serif;font-style:normal;color:var(--muted)}
+.medal .msvg{width:52px;height:58px}
+.medal:not(.on) .msvg{opacity:.7}
 .medal.on{color:var(--ink)}
-.medal.on i{border-color:var(--gold);background:var(--gold);color:var(--on-gold)}
+.titulos{display:grid;gap:4px}
+.tit{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--hair)}
+.tit .msvg{width:48px;height:54px}
+.tit b{font:500 18px/1.1 "Oswald",sans-serif;display:block}
+.tit span{font-size:14px;color:var(--muted)}
+.tit.vacio{opacity:.6}
 details.mm{border-top:1px solid var(--hair);padding:12px 0}
 details.mm summary{list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:44px;cursor:pointer}
 details.mm summary::-webkit-details-marker{display:none}
@@ -198,7 +205,7 @@ nav.tabs button[aria-selected=true] svg{color:var(--gold);transform:translateY(-
 .sh-body{overflow:auto;padding:20px var(--pad) 24px;display:grid;gap:20px;align-content:start;max-width:640px;width:100%;margin:0 auto}
 .sh-foot{padding:12px var(--pad) calc(12px + var(--bot));border-top:1px solid var(--hair);max-width:640px;width:100%;margin:0 auto}
 .chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.chip{min-height:64px;border-radius:var(--r-ctl);background:var(--raise);display:grid;align-content:center;justify-items:start;padding:8px 12px;gap:2px;text-align:left;border:1px solid transparent}
+.chip{min-height:52px;border-radius:var(--r-ctl);background:var(--raise);display:grid;align-content:center;justify-items:start;padding:8px 12px;gap:2px;text-align:left;border:1px solid transparent}
 .chip b{font-weight:600;font-size:var(--t-body)}
 .chip span{font-size:12px;color:var(--muted)}
 .chip[aria-pressed=true]{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,var(--raise))}
@@ -248,6 +255,18 @@ nav.tabs button[aria-selected=true] svg{color:var(--gold);transform:translateY(-
 .rk .nm{display:grid;gap:4px}
 .rk .rb{height:4px;border-radius:2px;background:var(--hair);transform-origin:left;display:block}
 .rk .rb.first{background:var(--gold)}
+
+.ia{background:var(--surface);border-radius:var(--r-card);padding:14px 16px;display:grid;gap:10px}
+.ia-top{display:flex;align-items:center;gap:8px}.ia-top svg{color:var(--gold)}
+.ia-top b{font-weight:600}
+.ia.cargando .ia-top svg{animation:latido 1.1s ease-in-out infinite}
+@keyframes latido{50%{opacity:.35;transform:scale(.85)}}
+.ia-datos{display:flex;gap:18px;flex-wrap:wrap}
+.ia-datos div{display:grid}
+.ia-datos b{font:700 28px/1 "Oswald",sans-serif;font-variant-numeric:tabular-nums}
+.ia-datos span{font-size:12px;color:var(--muted)}
+.ia-datos .ok b{color:var(--ok)}.ia-datos .no b{color:var(--debt)}
+#reqR:empty{display:none}
 /* racha del club */
 .club{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:center;padding:16px 0;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair)}
 .club .cn{font:700 var(--t-num)/1 "Oswald",sans-serif;font-variant-numeric:tabular-nums;color:var(--gold);min-width:44px;text-align:center}
@@ -274,6 +293,7 @@ nav.tabs button[aria-selected=true] svg{color:var(--gold);transform:translateY(-
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   <symbol id="i-l" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
   <symbol id="i-r" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol>
   <symbol id="i-push" viewBox="0 0 24 24"><path d="M5 12h11M12 7l5 5-5 5M20 5v14"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
@@ -360,19 +380,25 @@ nav.tabs button[aria-selected=true] svg{color:var(--gold);transform:translateY(-
       <div class="chips" id="tipoChips"></div>
       <select id="tipoR" hidden></select>
     </div>
-    <div class="g2">
-      <label class="f" for="minR" id="minBox">Minutos<input id="minR" inputmode="numeric" autocomplete="off"></label>
-      <label class="f" for="kmR" id="kmBox">Kilómetros<input id="kmR" inputmode="decimal" autocomplete="off"></label>
-      <label class="f" for="kcalR" id="kcalBox">Kcal del reloj<input id="kcalR" inputmode="numeric" autocomplete="off"></label>
-    </div>
     <div class="shots">
       <label class="shot" id="phYo" for="fotoYo"><svg class="i"><use href="#i-cam"/></svg><span>Foto tuya</span></label>
       <label class="shot" id="phRel" for="fotoRel"><svg class="i"><use href="#i-watch"/></svg><span>Foto del reloj</span></label>
       <input id="fotoYo" type="file" accept="image/*" hidden>
       <input id="fotoRel" type="file" accept="image/*" hidden>
     </div>
+    <section class="ia" id="iaBox" hidden aria-live="polite">
+      <div class="ia-top"><svg class="i"><use href="#i-spark"/></svg><b id="iaT">Leyendo tu reloj</b></div>
+      <div class="ia-datos" id="iaDatos"></div>
+      <p class="note" id="iaNota"></p>
+      <button type="button" class="link" id="iaEditar" hidden>Corregir los números</button>
+      <div class="g2" id="iaEdit" hidden>
+        <label class="f" for="minR">Minutos<input id="minR" inputmode="numeric" autocomplete="off"></label>
+        <label class="f" for="kmR">Kilómetros<input id="kmR" inputmode="decimal" autocomplete="off"></label>
+        <label class="f" for="kcalR">Calorías (kcal)<input id="kcalR" inputmode="numeric" autocomplete="off"></label>
+      </div>
+    </section>
     <p id="reqR" role="status"></p>
-    <label class="f" for="notaR">Nota (opcional)<input id="notaR" autocomplete="off"></label>
+    <label class="f" for="notaR">Descripción (opcional)<textarea id="notaR" rows="3" placeholder="Qué hiciste: piernas, intervalos, con quién…"></textarea></label>
   </div>
   <div class="sh-foot"><button class="btn gold wide press" type="submit" id="saveR">Guardar entreno</button></div>
 </form>
@@ -405,5 +431,6 @@ nav.tabs button[aria-selected=true] svg{color:var(--gold);transform:translateY(-
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="/config.js"></script>
 <script src="/app.js"></script>
+<script type="module" src="/ia.js"></script>
 </body>
 </html>
