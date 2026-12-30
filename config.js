@@ -10,6 +10,6 @@ window.FAM_CONFIG = {
     appId: "1:119894523336:web:1df62e384b238ba01e54fd"
   },
   // true cuando https://famclub-nu.vercel.app/__/auth/handler esté en los redirect URIs del cliente OAuth de Google.
-  authProxy: false,
+  authProxy: true,
   VAPID_PUBLIC: "BK5Zq2aCREIc34Im_iVJRYNj2F-4ClATlaBjL3Z9NR0SwuMBCrFNow1uvAfo4x5sk-FPrG1wzIm2WisuMWp3JdY"
 };
