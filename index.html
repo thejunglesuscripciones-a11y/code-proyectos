@@ -64,6 +64,11 @@ nav button[aria-selected=true]{background:var(--ink);color:var(--bg);border-colo
     <button id="regBtn" type="button">+ Registrar entrenamiento</button>
     <span id="status"></span>
     <div class="row" id="headActs" hidden><button class="btn sm" type="button" id="notifBtn">Activar notificaciones</button><button class="btn sm" type="button" id="adminBtn" hidden>Soy el administrador</button><button class="btn sm" type="button" id="logoutBtn">Salir</button></div>
+    <div id="notifInvite" class="card" hidden style="border-color:var(--gold)">
+      <b style="font-family:Oswald,sans-serif;font-size:18px;letter-spacing:.5px">🔔 Activa los avisos</b>
+      <span class="muted" style="font-size:14px">Te avisamos cuando alguien del club entrena, cuando te dan visto bueno y el sábado si te faltan días. Puedes apagarlos cuando quieras con el botón de arriba.</span>
+      <div class="row"><button class="btn" type="button" id="notifSi" style="background:var(--gold);color:var(--on-acc);border-color:var(--gold)">Activar avisos</button><button class="btn" type="button" id="notifNo">Ahora no</button></div>
+    </div>
     <p id="iosHint" class="muted" style="margin:0;font-size:13px" hidden>En iPhone: toca Compartir → <b>Agregar a inicio</b> y abre FAM Club desde el ícono para recibir notificaciones.</p>
     <nav role="tablist" aria-label="Secciones">
       <button role="tab" data-v="semana" aria-selected="true">Semana</button>

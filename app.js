@@ -496,24 +496,51 @@ $("adminBtn").onclick = async () => {
 /* ---------- notificaciones ---------- */
 const b64 = s => { const p = "=".repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g,"+").replace(/_/g,"/")); return Uint8Array.from([...r].map(c=>c.charCodeAt(0))); };
 const esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent), instalada = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-async function estadoNotif(){
-  const btn = $("notifBtn");
-  if(!("serviceWorker" in navigator) || !("PushManager" in window)){ btn.hidden = true; $("iosHint").hidden = !(esIOS && !instalada); return; }
-  const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
-  btn.textContent = sub && Notification.permission === "granted" ? "Notificaciones activas" : "Activar notificaciones";
-  btn.disabled = !!(sub && Notification.permission === "granted");
+const OFF = "famNotifOff", soporta = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const sidDe = j => btoa(j.endpoint).replace(/[^a-zA-Z0-9]/g,"").slice(-60);
+let invitoCerrado = false;
+async function suscribir(){
+  const reg = await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64(C.VAPID_PUBLIC)});
+  const j = sub.toJSON();
+  await fs.collection("subs").doc(sidDe(j)).set({uid:myId, sub:j, ts:Date.now()});
 }
-$("notifBtn").onclick = async () => {
+async function activarNotif(){
   try{
-    if(await Notification.requestPermission() !== "granted"){ setStatus("Permiso de notificaciones denegado. Actívalo en los ajustes del teléfono."); return; }
-    const reg = await navigator.serviceWorker.ready;
-    const sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64(C.VAPID_PUBLIC)});
-    const j = sub.toJSON();
-    const sid = btoa(j.endpoint).replace(/[^a-zA-Z0-9]/g,"").slice(-60);
-    await fs.collection("subs").doc(sid).set({uid:myId, sub:j, ts:Date.now()});
-    toast("Notificaciones activadas"); estadoNotif();
-  }catch(err){ console.error(err); setStatus("No se pudieron activar las notificaciones."); }
+    const p = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+    if(p !== "granted"){ setStatus("Los avisos están bloqueados. Actívalos en los ajustes del navegador o del teléfono."); estadoNotif(); return; }
+    await suscribir(); localStorage.removeItem(OFF); toast("Avisos activados 🔔");
+  }catch(err){ console.error(err); setStatus("No se pudieron activar los avisos."); }
+  estadoNotif();
+}
+async function desactivarNotif(){
+  try{
+    localStorage.setItem(OFF, "1");
+    const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+    if(sub){ await fs.collection("subs").doc(sidDe(sub.toJSON())).delete().catch(()=>{}); await sub.unsubscribe(); }
+    toast("Avisos desactivados");
+  }catch(err){ console.error(err); }
+  estadoNotif();
+}
+async function estadoNotif(){
+  const btn = $("notifBtn"), inv = $("notifInvite");
+  if(!soporta() || !myId){ btn.hidden = true; inv.hidden = true; $("iosHint").hidden = !(esIOS && !instalada); return; }
+  btn.hidden = false;
+  const perm = Notification.permission, apagado = localStorage.getItem(OFF) === "1";
+  const reg = await navigator.serviceWorker.ready; let sub = await reg.pushManager.getSubscription();
+  // Activadas por defecto: si ya hay permiso y no las apagó, se suscribe solo.
+  if(perm === "granted" && !apagado){ try{ await suscribir(); sub = true; }catch(e){ console.error(e); } }
+  const on = !!sub && perm === "granted" && !apagado;
+  btn.textContent = perm === "denied" ? "🔕 Avisos bloqueados" : on ? "🔔 Avisos: activados" : "🔕 Avisos: apagados";
+  btn.dataset.on = on ? "1" : "0";
+  inv.hidden = !(perm === "default" && !apagado && !invitoCerrado);
+}
+$("notifBtn").onclick = () => {
+  if(Notification.permission === "denied"){ setStatus("Bloqueaste los avisos para esta página. Actívalos en los ajustes del navegador (candado junto a la dirección) o del teléfono."); return; }
+  $("notifBtn").dataset.on === "1" ? desactivarNotif() : activarNotif();
 };
+$("notifSi").onclick = () => { $("notifInvite").hidden = true; activarNotif(); };
+$("notifNo").onclick = () => { invitoCerrado = true; $("notifInvite").hidden = true; };
 if("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(()=>{});
 
 function arrancarSesion(u){
@@ -521,7 +548,7 @@ function arrancarSesion(u){
   gate.modo = null; cargado = false; autoVincular.hecho = false;
   $("authForm").hidden = !!u; $("headActs").hidden = !u;
   subsFS.forEach(f=>f()); subsFS = [];
-  if(!u){ miembros = []; entrenos = []; isAdmin = false; $("view").innerHTML = ""; $("joinBox").hidden = true; renderHead(); $("me").textContent = "Inicia sesión para entrar"; $("regBtn").hidden = true; return; }
+  if(!u){ $("notifInvite").hidden = true; miembros = []; entrenos = []; isAdmin = false; $("view").innerHTML = ""; $("joinBox").hidden = true; renderHead(); $("me").textContent = "Inicia sesión para entrar"; $("regBtn").hidden = true; return; }
   if(!u.emailVerified){ gate.modo = "verificar"; $("me").textContent = myEmail; mostrarGate(); return; }
   setStatus("Cargando…"); escuchar(); estadoNotif();
   $("iosHint").hidden = !(esIOS && !instalada);
