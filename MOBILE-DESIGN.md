@@ -59,3 +59,11 @@ Elevación: sin sombras grises. Las hojas se separan con superficie + línea fin
 
 ## Señales de IA prohibidas (de mobile-taste tells.md)
 Emojis como íconos (usar íconos de línea SVG), pantalla de puras tarjetas, etiquetas en cada fila, 12 tamaños de letra, degradados decorativos, saludo "Bienvenido de vuelta".
+
+## Movimiento (aplicado dic 2026; fuentes: skills de Emil Kowalski y LottieFiles)
+Personalidad: marcador deportivo. Arranca rápido, frena firme, una sola fiesta.
+Curvas: rápida `cubic-bezier(.23,1,.32,1)` (casi todo) · hoja `cubic-bezier(.32,.72,0,1)` (hojas de registro y cuenta) · movimiento en pantalla `cubic-bezier(.77,0,.175,1)` · rebote `cubic-bezier(.34,1.56,.64,1)` (solo celebrar).
+Tiempos: presionar 160 ms (scale .97) · pestañas 220 ms, entra 12 px por el lado de la pestaña · hoja abre 400 ms / cierra 260 ms · foto 240 ms desde .96 · error: temblor 320 ms, 2 vaivenes · casilla que se llena 360 ms de abajo arriba · número que rueda 300 ms · aviso 400 ms entra, 260 sale · pozo cuenta 900 ms (1 vez por carga) · ranking: barras 420 ms, escalonado 50 ms (1 vez por carga) · celebración 4/4: medalla 500 ms con rebote + 14 destellos 700 ms.
+Entrada: pantalla fija del sistema (logo La pizarra centrado, 120 px) → mismo logo animado 1 vez por sesión (< 1 s, la 4.ª casilla se llena) → si tarda, casillas en ronda + "Conectando con el club" → contenido.
+No se anima: entrar a cada pantalla, listas largas, nada diario pasa de 300 ms. Movimiento reducido: solo fundidos.
+Logo: La pizarra (4 casillas, 3 doradas, 1 por llenar). Íconos en /icons, pantallas fijas en /icons/splash.

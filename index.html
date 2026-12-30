@@ -11,6 +11,16 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/icons/splash/splash-1290x2796.png">
+<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/icons/splash/splash-1179x2556.png">
+<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/icons/splash/splash-1284x2778.png">
+<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/icons/splash/splash-1170x2532.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/icons/splash/splash-1125x2436.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/icons/splash/splash-1242x2688.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/icons/splash/splash-828x1792.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/icons/splash/splash-750x1334.png">
+<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/icons/splash/splash-1206x2622.png">
+<link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/icons/splash/splash-1320x2868.png">
 <title>FAM Club</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -24,6 +34,7 @@
   --r-ctl:8px;--r-card:12px;--pad:20px;
   --top:env(safe-area-inset-top);--bot:env(safe-area-inset-bottom);
   --tabh:64px;
+  --e-out:cubic-bezier(.23,1,.32,1);--e-io:cubic-bezier(.77,0,.175,1);--e-sheet:cubic-bezier(.32,.72,0,1);--e-pop:cubic-bezier(.34,1.56,.64,1);
 }
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -37,13 +48,13 @@ button{cursor:pointer;background:none;border:0;padding:0}
 .muted{color:var(--muted)}
 .note{font-size:var(--t-note);color:var(--muted)}
 svg.i{width:22px;height:22px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.press{transition:transform .12s ease}
-.press:active{transform:scale(.97)}
+.press,.btn,.chip,.vb,.iconbtn,nav.tabs button,#acctBtn,.shot{transition:transform 160ms var(--e-out),background-color 180ms ease,border-color 180ms ease,color 160ms ease}
+.press:active,.btn:active,.chip:active,.vb:active,.iconbtn:active,nav.tabs button:active,#acctBtn:active,.shot:active{transform:scale(.97)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* barra superior */
 .top{position:sticky;top:0;z-index:5;background:rgb(0 0 0/.92);backdrop-filter:saturate(1.2);padding:calc(var(--top) + 10px) var(--pad) 10px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--hair)}
-.mark{font:700 22px/1 "Oswald",sans-serif;letter-spacing:.04em}
+.mark{font:700 22px/1 "Oswald",sans-serif;letter-spacing:.04em;white-space:nowrap;display:flex;align-items:center;flex:none}
 .mark b{color:var(--gold);font-weight:700}
 #me{font-size:var(--t-note);color:var(--muted);margin-left:auto;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #acctBtn{width:44px;height:44px;border-radius:50%;background:var(--raise);display:grid;place-items:center;font:700 18px "Oswald",sans-serif;color:var(--gold);flex:none}
@@ -96,7 +107,7 @@ main{padding:16px var(--pad) calc(var(--tabh) + var(--bot) + 32px);max-width:640
 .bhead span:first-child{text-align:left}
 .brow{padding:10px 0;border-top:1px solid var(--hair)}
 .brow .who{font:500 17px/1.1 "Oswald",sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.brow .who small{display:block;font:400 12px "Archivo",system-ui,sans-serif;color:var(--muted);margin-top:2px}
+.brow .who small{display:block;white-space:normal;line-height:1.25;font:400 12px "Archivo",system-ui,sans-serif;color:var(--muted);margin-top:2px}
 .brow .who small.debt{color:var(--debt)}
 .brow .who small.okc{color:var(--ok)}
 .brow .who small.gold{color:var(--gold)}
@@ -174,14 +185,14 @@ details.mm summary b{font:500 18px "Oswald",sans-serif}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:rgb(0 0 0/.96);border-top:1px solid var(--hair);padding:6px 8px calc(6px + var(--bot));display:grid;grid-template-columns:repeat(5,1fr);align-items:center}
 nav.tabs button{min-height:52px;display:grid;justify-items:center;align-content:center;gap:2px;font-size:11px;color:var(--muted)}
 nav.tabs button[aria-selected=true]{color:var(--ink)}
-nav.tabs button[aria-selected=true] svg{color:var(--gold)}
+nav.tabs button svg{transition:transform 220ms var(--e-pop),color 160ms ease}
+nav.tabs button[aria-selected=true] svg{color:var(--gold);transform:translateY(-2px)}
 #regBtn{width:56px;height:56px;border-radius:999px;background:var(--gold);color:var(--on-gold);display:grid;place-items:center;justify-self:center;margin-top:-18px;box-shadow:0 0 0 6px var(--bg)}
 #regBtn svg{width:26px;height:26px;stroke-width:2.4}
 #regBtn[disabled]{background:var(--raise);color:var(--muted)}
 
 /* hojas */
-.sheet{position:fixed;inset:0;z-index:10;background:var(--bg);display:grid;grid-template-rows:auto 1fr auto;animation:up .22s ease-out}
-@keyframes up{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+.sheet{position:fixed;inset:0;z-index:10;background:var(--bg);display:grid;grid-template-rows:auto 1fr auto}
 .sh-top{display:flex;align-items:center;justify-content:space-between;padding:calc(var(--top) + 8px) 12px 8px var(--pad);border-bottom:1px solid var(--hair)}
 .sh-top h2{font:500 var(--t-title) "Oswald",sans-serif}
 .sh-body{overflow:auto;padding:20px var(--pad) 24px;display:grid;gap:20px;align-content:start;max-width:640px;width:100%;margin:0 auto}
@@ -206,10 +217,48 @@ nav.tabs button[aria-selected=true] svg{color:var(--gold)}
 
 /* celebración */
 #cele{position:fixed;inset:0;z-index:11;background:rgb(0 0 0/.94);display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;padding:24px}
-#cele .medal-big{width:132px;height:132px;border-radius:50%;background:var(--gold);color:var(--on-gold);display:grid;place-items:center;font:700 44px/1 "Oswald",sans-serif;animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
+#cele .medal-big{width:132px;height:132px;border-radius:50%;background:var(--gold);color:var(--on-gold);display:grid;place-items:center;font:700 44px/1 "Oswald",sans-serif}
 #cele h2{font:700 var(--t-num)/1 "Oswald",sans-serif}
-@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+#sparks{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
+#sparks i{position:absolute;width:6px;height:14px;border-radius:2px;background:var(--gold);left:-3px;top:-7px;opacity:0}
 
+
+/* motion: ver MOBILE-DESIGN.md */
+#splash{position:fixed;inset:0;z-index:30;background:#000;display:grid;place-items:center}
+#splash svg{width:120px;height:120px;display:block}
+#splash .q{transform-box:fill-box;transform-origin:center}
+#splash.ld .q{animation:ronda 1.2s infinite}
+#splash.ld .q:nth-child(2){animation-delay:.3s}#splash.ld .q:nth-child(4){animation-delay:.6s}#splash.ld .q:nth-child(3){animation-delay:.9s}
+@keyframes ronda{0%,40%{fill:#C9A24E}50%,100%{fill:#2A2620}}
+#splTxt{position:absolute;left:0;right:0;top:calc(50% + 84px);text-align:center;font-size:var(--t-note);color:var(--muted);opacity:0}
+#splWord{position:absolute;left:0;right:0;top:calc(50% + 76px);text-align:center;font:700 26px "Oswald",sans-serif;letter-spacing:.04em;opacity:0}
+#splWord b{color:var(--gold)}
+.skel .c,.skel .who,.skel .tot{position:relative;overflow:hidden}
+.skel .c::after,.skel .who::after,.skel .tot::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgb(237 233 224/.07),transparent);transform:translateX(-100%);animation:shim 1.4s ease-in-out infinite}
+@keyframes shim{to{transform:translateX(100%)}}
+.c{position:relative;overflow:hidden}
+.c .fill{position:absolute;inset:0;background:var(--gold)}
+.tot.roll{height:26px;overflow:hidden}.tot.roll span{display:block;height:26px}
+.vb svg path{stroke-dasharray:1;stroke-dashoffset:0}
+.vb .num{display:inline-block;height:20px;overflow:hidden;vertical-align:-4px;line-height:20px}.vb .num span{display:block;height:20px}
+.chip{position:relative}
+.chip .ck{position:absolute;top:8px;right:8px;width:16px;height:16px;stroke:var(--gold);stroke-width:2.4;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 220ms var(--e-out) 60ms}
+.chip[aria-pressed=true] .ck{stroke-dashoffset:0}
+.shot.err{border-color:var(--debt);color:var(--debt)}
+.rk .nm{display:grid;gap:4px}
+.rk .rb{height:4px;border-radius:2px;background:var(--hair);transform-origin:left;display:block}
+.rk .rb.first{background:var(--gold)}
+/* racha del club */
+.club{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:center;padding:16px 0;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair)}
+.club .cn{font:700 var(--t-num)/1 "Oswald",sans-serif;font-variant-numeric:tabular-nums;color:var(--gold);min-width:44px;text-align:center}
+.club .cn.zero{color:var(--muted)}
+.club b{font:500 19px "Oswald",sans-serif;display:block}
+.club p{font-size:14px;color:var(--muted)}
+.club .who6{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.club .who6 span{font-size:12px;padding:4px 8px;border-radius:6px;background:var(--raise);color:var(--muted)}
+.club .who6 span.ok{background:color-mix(in srgb,var(--ok) 18%,var(--raise));color:var(--ok)}
+.push{min-height:36px;padding:0 12px;border-radius:var(--r-ctl);border:1px solid var(--gold);color:var(--gold);font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.push[disabled]{border-color:var(--hair);color:var(--muted)}
 #big{position:fixed;inset:0;background:rgb(0 0 0/.94);display:grid;place-items:center;padding:16px;z-index:12}
 #big img{max-width:100%;max-height:88vh;border-radius:var(--r-card)}
 #toast{position:fixed;left:50%;bottom:calc(var(--tabh) + var(--bot) + 16px);transform:translateX(-50%);z-index:13;background:var(--ink);color:var(--bg);border-radius:var(--r-ctl);padding:12px 16px;font-weight:600;max-width:calc(100% - 40px);text-align:center}
@@ -225,6 +274,7 @@ nav.tabs button[aria-selected=true] svg{color:var(--gold)}
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   <symbol id="i-l" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
   <symbol id="i-r" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-push" viewBox="0 0 24 24"><path d="M5 12h11M12 7l5 5-5 5M20 5v14"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
   <symbol id="i-belloff" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 9.5-4.9M18 11v5l1.5 2H8M10 20.5a2 2 0 0 0 4 0M4 4l16 16"/></symbol>
@@ -238,8 +288,9 @@ nav.tabs button[aria-selected=true] svg{color:var(--gold)}
   <symbol id="i-google" viewBox="0 0 24 24"><path d="M20 12.2c0-.6-.1-1.2-.2-1.7H12v3.3h4.5a3.9 3.9 0 0 1-1.7 2.5v2h2.7c1.6-1.5 2.5-3.6 2.5-6.1z"/><path d="M12 20.5c2.3 0 4.2-.8 5.5-2.1l-2.7-2a5 5 0 0 1-7.5-2.7H4.5v2.1a8.5 8.5 0 0 0 7.5 4.7zM7.3 13.7a5 5 0 0 1 0-3.4V8.2H4.5a8.5 8.5 0 0 0 0 7.6zM12 6.9c1.3 0 2.4.4 3.3 1.3l2.4-2.4A8.5 8.5 0 0 0 4.5 8.2l2.8 2.1A5 5 0 0 1 12 6.9z"/></symbol>
 </svg>
 
+<div id="splash" aria-hidden="true"><svg viewBox="0 0 100 100"><rect class="q" x="22" y="22" width="25" height="25" rx="5" fill="#C9A24E"/><rect class="q" x="53" y="22" width="25" height="25" rx="5" fill="#C9A24E"/><rect class="q" x="22" y="53" width="25" height="25" rx="5" fill="#C9A24E"/><rect class="q" x="53" y="53" width="25" height="25" rx="5" fill="#2A2620"/></svg><div id="splWord">FAM <b>CLUB</b></div><div id="splTxt">Conectando con el club</div></div>
 <header class="top">
-  <span class="mark">FAM <b>CLUB</b></span>
+  <span class="mark"><svg viewBox="0 0 100 100" width="22" height="22" style="vertical-align:-3px;margin-right:8px"><rect x="22" y="22" width="25" height="25" rx="5" fill="#C9A24E"/><rect x="53" y="22" width="25" height="25" rx="5" fill="#C9A24E"/><rect x="22" y="53" width="25" height="25" rx="5" fill="#C9A24E"/><rect x="53" y="53" width="25" height="25" rx="5" fill="#2A2620"/></svg>FAM <b>CLUB</b></span>
   <span id="me">Conectando</span>
   <button id="acctBtn" type="button" class="press" aria-label="Tu cuenta" hidden>J</button>
 </header>
@@ -323,7 +374,7 @@ nav.tabs button[aria-selected=true] svg{color:var(--gold)}
     <p id="reqR" role="status"></p>
     <label class="f" for="notaR">Nota (opcional)<input id="notaR" autocomplete="off"></label>
   </div>
-  <div class="sh-foot"><button class="btn gold wide press" type="submit" id="saveR" disabled>Guardar entreno</button></div>
+  <div class="sh-foot"><button class="btn gold wide press" type="submit" id="saveR">Guardar entreno</button></div>
 </form>
 
 <!-- Hoja: cuenta -->
@@ -341,7 +392,7 @@ nav.tabs button[aria-selected=true] svg{color:var(--gold)}
 </section>
 
 <div id="cele" hidden role="dialog" aria-label="Semana cumplida">
-  <div class="medal-big" id="celeN">4/4</div>
+  <div id="sparks"></div><div class="medal-big" id="celeN">4/4</div>
   <h2>Semana cumplida</h2>
   <p class="muted" id="celeTxt">Ya no pones al pozo esta semana.</p>
   <button class="btn gold press" type="button" id="celeOk" style="min-width:180px">Seguir</button>

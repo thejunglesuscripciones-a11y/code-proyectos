@@ -60,6 +60,13 @@ service cloud.firestore {
       allow delete: if admin();
     }
 
+    // Empujón: uno por persona empujada, por semana y por quien empuja (el id lo fija).
+    match /empujones/{id} {
+      allow read: if socio();
+      allow create: if socio() && request.resource.data.de == request.auth.uid
+        && id == string(request.resource.data.ws) + '_' + request.auth.uid + '_' + request.resource.data.mid;
+    }
+
     match /subs/{id} {
       allow read: if socio();
       allow create, update: if socio() && request.resource.data.uid == request.auth.uid

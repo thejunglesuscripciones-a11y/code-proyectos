@@ -1,4 +1,4 @@
-// POST /api/notify  { tipo: "entreno" | "vb", id }  ·  la app lo llama al registrar o dar visto bueno.
+// POST /api/notify  { tipo: "entreno" | "vb" | "empujon", id }  ·  la app lo llama al registrar, dar visto bueno o empujar.
 const { cliente, uidDe, enviar, valido, diasSemana, weekStart, NOMBRE } = require("./_lib");
 
 module.exports = async (req, res) => {
@@ -7,6 +7,18 @@ module.exports = async (req, res) => {
     const token = (req.headers.authorization || "").replace(/^Bearer /, "");
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
     const db = cliente(token);
+    if (body.tipo === "empujon") {
+      const p = await db.get("empujones/" + encodeURIComponent(body.id || "x")).catch(err => { if (err.status === 401 || err.status === 403) return "x"; throw err; });
+      if (p === "x") return res.status(401).json({ error: "Sesión no válida" });
+      const yo = uidDe(token);
+      if (!p || p.de !== yo || Date.now() - p.ts > 10 * 60e3) return res.json({ enviados: 0 });
+      const [miembros, subs, cfg] = await Promise.all([db.list("miembros"), db.list("subs"), db.get("config/club")]);
+      const quien = miembros.find(m => m.id === p.mid), dador = miembros.find(m => m.uid === yo);
+      if (!quien?.uid) return res.json({ enviados: 0 });
+      const meta = (cfg && cfg.meta) || 4, dias = diasSemana(await db.where("entrenos", "mid", p.mid), p.mid, p.ws), falta = Math.max(0, meta - dias);
+      const n = await enviar(subs.filter(s => s.uid === quien.uid), { title: "FAM Club", body: `${dador?.apodo || "Alguien del club"} te empujó: te ${falta === 1 ? "falta 1 entreno" : `faltan ${falta} entrenos`} esta semana.`, tag: "emp-" + p.ws, url: "/#semana" }, id => db.del("subs/" + id));
+      return res.json({ enviados: n });
+    }
     const e = await db.get("entrenos/" + encodeURIComponent(body.id || "x")).catch(err => { if (err.status === 401 || err.status === 403) return "x"; throw err; });
     if (e === "x") return res.status(401).json({ error: "Sesión no válida" });
     if (!e) return res.status(404).json({ error: "No existe" });
