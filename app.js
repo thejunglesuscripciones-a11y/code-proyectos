@@ -240,6 +240,7 @@ function vPozo(){
         <label class="f" style="flex:0 1 130px">Deuda anterior US$<input name="deuda" inputmode="numeric" value="${esc(m.deudaInicial||0)}"></label>
         <button class="btn sm" type="submit">Guardar</button>
         ${m.uid?`<button class="btn sm" type="button" data-unlink="${esc(m.id)}">Desvincular cuenta</button>`:`<span class="muted" style="font-size:12px">sin cuenta</span>`}
+        <button class="btn sm" type="button" data-delmem="${esc(m.id)}" style="color:var(--red)">Eliminar</button>
       </form>`).join("")}
       <form class="row" id="addMem" style="align-items:end">
         <label class="f" style="flex:1 1 140px">Nuevo miembro<input id="newName" placeholder="Nombre"></label>
@@ -376,6 +377,12 @@ $("view").addEventListener("click", async e=>{
       if(es.dataset.est) await fs.collection("estados").doc(k).set({estado:es.dataset.est, ts:Date.now()}); else await fs.collection("estados").doc(k).delete();
       const p = pedidos.find(v=>v.mid===es.dataset.mid && v.ws===ws); if(p && es.dataset.est) await fs.collection("pedidos").doc(p.id).delete();
       return; }
+    const dm = t.closest("[data-delmem]");
+    if(dm && isAdmin){
+      const m = miembros.find(x=>x.id===dm.dataset.delmem); if(!m) return;
+      if(dm.dataset.sure!=="1"){ dm.dataset.sure="1"; dm.textContent = entrenos.some(e=>e.mid===m.id) ? "Tiene entrenos: ¿eliminar igual?" : "¿Eliminar a " + m.apodo + "?"; return; }
+      await fs.collection("miembros").doc(m.id).delete(); toast(m.apodo + " eliminado"); return;
+    }
     const ul = t.closest("[data-unlink]");
     if(ul && isAdmin){ await fs.collection("miembros").doc(ul.dataset.unlink).update({uid:null}); return; }
     if(t.closest("#pedirC") && yo()){ await fs.collection("pedidos").add({mid:yo().id, ws:weekStart(Date.now()), uid:myId, ts:Date.now()}); toast("Comodín pedido. El administrador lo revisará."); return; }
