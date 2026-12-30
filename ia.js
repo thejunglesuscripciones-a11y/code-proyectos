@@ -31,8 +31,9 @@ Reglas de lectura:
 - En "tipo" pon la actividad que se ve en la pantalla (si no se distingue, "desconocido").
 - En "nota" explica en una frase qué leíste, en español, sin exagerar.`;
 
-// gemini-3.8-flash: sin facturación en la Gemini Developer API; si falla, el más liviano.
-const MODELOS = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
+// gemini-3.5-flash-lite: gratis y rápido (~3 s), lee bien los números. Si falla, prueba gemini-3.8-flash.
+const MODELOS = [["gemini-3.5-flash-lite", 20000], ["gemini-3.8-flash", 25000]];
+const conTiempo = (p, ms) => Promise.race([p, new Promise((_, mal) => setTimeout(() => mal(new Error("La IA tardó demasiado")), ms))]);
 
 async function aBase64(blob) {
   const buf = await blob.arrayBuffer();
@@ -44,10 +45,10 @@ async function aBase64(blob) {
 window.leerReloj = async function (blob, tipoElegido) {
   const data = await aBase64(blob);
   let ultimo;
-  for (const nombre of MODELOS) {
+  for (const [nombre, ms] of MODELOS) {
     try {
       const model = getGenerativeModel(ai, { model: nombre, generationConfig: { responseMimeType: "application/json", responseSchema: esquema } });
-      const r = await model.generateContent([PROMPT(tipoElegido), { inlineData: { data, mimeType: blob.type || "image/jpeg" } }]);
+      const r = await conTiempo(model.generateContent([PROMPT(tipoElegido), { inlineData: { data, mimeType: blob.type || "image/jpeg" } }]), ms);
       const j = JSON.parse(r.response.text());
       const n = v => (typeof v === "number" && isFinite(v) && v >= 0 ? Math.round(v * 10) / 10 : null);
       return { min: n(j.minutos), km: n(j.km), kcal: j.kcal == null ? null : Math.round(j.kcal), tipo: j.tipo || "desconocido", esReloj: !!j.esReloj, confianza: j.confianza || "baja", nota: j.nota || "", modelo: nombre };
