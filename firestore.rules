@@ -1,59 +1,68 @@
 rules_version = '2';
-// Reglas de FAM Club. Todos los que iniciaron sesión ven el club; solo el administrador
-// cambia ajustes, miembros y multas. Cada uno registra y borra sus propios entrenamientos.
+// Reglas de FAM Club. Solo entran los correos de la lista (config/permitidos), ya confirmados.
+// Solo el administrador cambia ajustes, miembros, la lista de correos y las multas.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signed() { return request.auth != null; }
     function cfgDoc() { return /databases/$(database)/documents/config/club; }
+    function permDoc() { return /databases/$(database)/documents/config/permitidos; }
     function admin() { return signed() && exists(cfgDoc()) && get(cfgDoc()).data.adminUid == request.auth.uid; }
-    function esMio(mid) { return signed() && get(/databases/$(database)/documents/miembros/$(mid)).data.uid == request.auth.uid; }
+    function miCorreo() { return request.auth.token.email.lower(); }
+    function verificado() { return request.auth.token.email_verified == true; }
+    function permitido() { return signed() && verificado() && exists(permDoc()) && miCorreo() in get(permDoc()).data.emails; }
+    function socio() { return admin() || permitido(); }
+    function esMio(mid) { return socio() && get(/databases/$(database)/documents/miembros/$(mid)).data.uid == request.auth.uid; }
     function soloCambia(campos) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos); }
 
     match /config/club {
-      allow read: if signed();
+      allow read: if socio() || (signed() && !exists(cfgDoc()));
       // El primero en configurar el club queda como administrador.
       allow create: if signed() && request.resource.data.adminUid == request.auth.uid;
-      allow update: if admin()
-        || (signed() && resource.data.adminUid == null && request.resource.data.adminUid == request.auth.uid && soloCambia(['adminUid']));
+      allow update: if admin();
+    }
+
+    match /config/permitidos {
+      allow read: if socio();
+      allow write: if admin();
     }
 
     match /miembros/{id} {
-      allow read: if signed();
-      allow create: if admin()
-        || (signed() && request.resource.data.uid == request.auth.uid && request.resource.data.deudaInicial == 0 && request.resource.data.pagadoInicial == 0);
+      allow read: if socio();
+      allow create, delete: if admin();
+      // Vincular tu cuenta: solo al nombre que tiene tu correo, si aún está libre.
       allow update: if admin()
-        || (signed() && resource.data.uid == null && request.resource.data.uid == request.auth.uid && soloCambia(['uid']));
-      allow delete: if admin();
+        || (permitido() && resource.data.uid == null && resource.data.email == miCorreo()
+            && request.resource.data.uid == request.auth.uid && soloCambia(['uid']));
     }
 
     match /entrenos/{id} {
-      allow read: if signed();
+      allow read: if socio();
       allow create: if admin() || (esMio(request.resource.data.mid) && request.resource.data.por == request.auth.uid);
       allow delete: if admin() || esMio(resource.data.mid);
-      // Cualquiera puede dar o quitar su visto bueno; nada más.
-      allow update: if admin() || (signed() && soloCambia(['ok']));
+      // Cualquiera del club puede dar o quitar su visto bueno; nada más.
+      allow update: if admin() || (socio() && soloCambia(['ok']));
     }
 
     match /fotos/{id} {
-      allow read: if signed();
-      allow create: if signed() && request.resource.data.uid == request.auth.uid && request.resource.data.d.size() < 950000;
-      allow delete: if admin() || (signed() && resource.data.uid == request.auth.uid);
+      allow read: if socio();
+      allow create: if socio() && request.resource.data.uid == request.auth.uid && request.resource.data.d.size() < 950000;
+      allow delete: if admin() || (socio() && resource.data.uid == request.auth.uid);
     }
 
     match /estados/{id} {
-      allow read: if signed();
+      allow read: if socio();
       allow write: if admin();
     }
 
     match /pedidos/{id} {
-      allow read: if signed();
+      allow read: if socio();
       allow create: if esMio(request.resource.data.mid) && request.resource.data.uid == request.auth.uid;
       allow delete: if admin();
     }
 
     match /subs/{id} {
-      allow read: if signed();
-      allow create, update: if signed() && request.resource.data.uid == request.auth.uid
+      allow read: if socio();
+      allow create, update: if socio() && request.resource.data.uid == request.auth.uid
         && (resource == null || resource.data.uid == request.auth.uid);
       allow delete: if signed() && resource.data.uid == request.auth.uid;
     }

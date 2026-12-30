@@ -109,13 +109,9 @@ label.f input,label.f select,label.f textarea{font-size:16px;font-weight:500;col
   </form>
 
   <section class="card" id="joinBox" hidden>
-    <h2>¿Quién eres?</h2>
-    <p class="muted" style="margin:0">Toca tu nombre para vincular tu cuenta. Solo se hace una vez.</p>
-    <div class="row" id="joinList"></div>
-    <form class="row" id="joinForm" style="align-items:end">
-      <label class="f" for="apodo" style="flex:1 1 200px">¿No estás en la lista? Escribe tu nombre<input id="apodo" autocomplete="nickname" placeholder="Tu nombre"></label>
-      <button class="btn" type="submit">Unirme</button>
-    </form>
+    <h2 id="gateT">Un momento</h2>
+    <p id="gateMsg" class="muted" style="margin:0"></p>
+    <div class="row" id="gateBtns"></div>
   </section>
 
   <form class="card" id="regForm" hidden>

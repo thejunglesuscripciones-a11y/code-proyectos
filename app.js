@@ -130,14 +130,22 @@ function renderHead(){
   $("regBtn").hidden = !(me || isAdmin);
   $("adminBtn").hidden = !(session && cfg && !cfg.adminId);
   $("adminBtn").textContent = cfg.existe ? "Soy el administrador" : "Configurar el club (administrador)";
-  const showJoin = !!(db && myId && !me);
+  if(gate.modo){ mostrarGate(); return; }
+  const showJoin = !!(db && myId && !me && cargado);
   $("joinBox").hidden = !showJoin;
-  if(showJoin) $("joinList").innerHTML = miembros.filter(m=>!m.uid).map(m=>`<button class="btn" type="button" data-claim="${esc(m.id)}">${esc(m.apodo)}</button>`).join("") || `<span class="muted">No hay nombres libres.</span>`;
+  if(showJoin){
+    $("gateT").textContent = isAdmin ? "Asígnate tu nombre" : "Vinculando tu cuenta…";
+    $("gateMsg").textContent = isAdmin
+      ? `Entraste como ${myEmail}. En Pozo → Miembros escribe este correo en tu nombre y guarda: la app te vincula sola.`
+      : `Entraste como ${myEmail}. Si no se vincula en unos segundos, pide al administrador que revise tu correo en la lista.`;
+    $("gateBtns").innerHTML = "";
+  }
 }
 
 /* ---------- vistas ---------- */
 function render(){
   renderHead();
+  if(gate.modo) return;
   document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected", b.dataset.v===vista));
   ({semana:vSemana, muro:vMuro, pozo:vPozo, ranking:vRanking, reglas:vReglas})[vista]();
 }
@@ -237,14 +245,16 @@ function vPozo(){
       <h2>Miembros</h2>
       ${miembros.map(m=>`<form class="row" data-mem="${esc(m.id)}" style="align-items:end;border-bottom:1px solid var(--line);padding-bottom:10px">
         <label class="f" style="flex:1 1 140px">Nombre<input name="apodo" value="${esc(m.apodo)}"></label>
-        <label class="f" style="flex:0 1 130px">Deuda anterior US$<input name="deuda" inputmode="numeric" value="${esc(m.deudaInicial||0)}"></label>
+        <label class="f" style="flex:2 1 220px">Correo autorizado<input name="email" type="email" autocomplete="off" value="${esc(m.email||"")}" placeholder="correo@gmail.com"></label>
+        <label class="f" style="flex:0 1 120px">Deuda anterior US$<input name="deuda" inputmode="numeric" value="${esc(m.deudaInicial||0)}"></label>
         <button class="btn sm" type="submit">Guardar</button>
         ${m.uid?`<button class="btn sm" type="button" data-unlink="${esc(m.id)}">Desvincular cuenta</button>`:`<span class="muted" style="font-size:12px">sin cuenta</span>`}
         <button class="btn sm" type="button" data-delmem="${esc(m.id)}" style="color:var(--red)">Eliminar</button>
       </form>`).join("")}
       <form class="row" id="addMem" style="align-items:end">
         <label class="f" style="flex:1 1 140px">Nuevo miembro<input id="newName" placeholder="Nombre"></label>
-        <label class="f" style="flex:0 1 130px">Deuda anterior<input id="newDebt" inputmode="numeric" placeholder="0"></label>
+        <label class="f" style="flex:2 1 220px">Correo<input id="newEmail" type="email" autocomplete="off" placeholder="correo@gmail.com"></label>
+        <label class="f" style="flex:0 1 120px">Deuda anterior<input id="newDebt" inputmode="numeric" placeholder="0"></label>
         <button class="btn sm" type="submit">Agregar</button>
       </form>
     </section>` : ""}`;
@@ -343,16 +353,38 @@ function avisar(body){
   session.getIdToken().then(t => fetch("/api/notify", {method:"POST", headers:{"content-type":"application/json", authorization:"Bearer "+t}, body:JSON.stringify(body)})).catch(()=>{});
 }
 
-/* ---------- vincular cuenta ---------- */
+/* ---------- acceso: lista de correos autorizados ---------- */
+let myEmail = "", cargado = false;
+const gate = {modo:null};
+function mostrarGate(){
+  $("joinBox").hidden = false; $("regBtn").hidden = true; $("view").innerHTML = "";
+  if(gate.modo === "verificar"){
+    $("gateT").textContent = "Confirma tu correo";
+    $("gateMsg").textContent = `Te enviamos un correo a ${myEmail}. Ábrelo, toca el enlace de confirmación y vuelve aquí. Si no lo ves, revisa Spam.`;
+    $("gateBtns").innerHTML = `<button class="btn red" type="button" id="gYa">Ya lo confirmé</button><button class="btn" type="button" id="gRe">Reenviar correo</button>`;
+  } else if(gate.modo === "noauth"){
+    $("gateT").textContent = "Correo no autorizado";
+    $("gateMsg").textContent = `${myEmail} no está en la lista de FAM Club. Si eres del club, pide al administrador que agregue tu correo exacto y vuelve a entrar.`;
+    $("gateBtns").innerHTML = "";
+  }
+}
 $("joinBox").addEventListener("click", async e=>{
-  const b = e.target.closest("[data-claim]"); if(!b || !db || !myId) return;
-  const m = miembros.find(x=>x.id===b.dataset.claim); if(!m || m.uid) return;
-  try{ await fs.collection("miembros").doc(m.id).update({uid:myId}); toast(`¡Bienvenido, ${m.apodo}!`); }catch(err){ setStatus("No se pudo vincular: " + err.message); }
+  const u = firebase.auth().currentUser; if(!u) return;
+  if(e.target.closest("#gRe")){ try{ await u.sendEmailVerification(); toast("Correo reenviado"); }catch(err){ setStatus("Espera un momento antes de reenviar."); } }
+  if(e.target.closest("#gYa")){ await u.reload(); if(u.emailVerified){ await u.getIdToken(true); arrancarSesion(u); } else toast("Aún no aparece confirmado. Abre el enlace del correo."); }
 });
-$("joinForm").addEventListener("submit", async e=>{
-  e.preventDefault(); const a = $("apodo").value.trim(); if(!a || !db || !myId) return;
-  try{ await fs.collection("miembros").add({apodo:a, uid:myId, deudaInicial:0, pagadoInicial:0, unido:Date.now()}); toast("¡Bienvenido a FAM Club!"); }catch(err){ setStatus("No se pudo unir: " + err.message); }
-});
+async function autoVincular(){
+  if(!myEmail || yo() || !cargado) return;
+  const m = miembros.find(x => (x.email||"").toLowerCase() === myEmail && !x.uid);
+  if(!m || autoVincular.hecho) return;
+  autoVincular.hecho = true;
+  try{ await fs.collection("miembros").doc(m.id).update({uid:myId}); toast(`¡Bienvenido, ${m.apodo}!`); }
+  catch(err){ autoVincular.hecho = false; console.error(err); }
+}
+async function guardarPermitidos(lista){
+  const emails = [...new Set(lista.map(m => (m.email||"").trim().toLowerCase()).filter(Boolean))];
+  await fs.collection("config").doc("permitidos").set({emails, ts:Date.now()});
+}
 const strip = m => { const {id, ...r} = m; return r; };
 
 /* ---------- acciones en las vistas ---------- */
@@ -381,7 +413,7 @@ $("view").addEventListener("click", async e=>{
     if(dm && isAdmin){
       const m = miembros.find(x=>x.id===dm.dataset.delmem); if(!m) return;
       if(dm.dataset.sure!=="1"){ dm.dataset.sure="1"; dm.textContent = entrenos.some(e=>e.mid===m.id) ? "Tiene entrenos: ¿eliminar igual?" : "¿Eliminar a " + m.apodo + "?"; return; }
-      await fs.collection("miembros").doc(m.id).delete(); toast(m.apodo + " eliminado"); return;
+      await fs.collection("miembros").doc(m.id).delete(); await guardarPermitidos(miembros.filter(x=>x.id!==m.id)); toast(m.apodo + " eliminado"); return;
     }
     const ul = t.closest("[data-unlink]");
     if(ul && isAdmin){ await fs.collection("miembros").doc(ul.dataset.unlink).update({uid:null}); return; }
@@ -395,8 +427,8 @@ $("view").addEventListener("submit", async e=>{
   try{
     const M = fs.collection("miembros");
     if(f.id==="cfgForm") await fs.collection("config").doc("club").update({meta:Number($("cMeta").value), multa:num($("cMulta").value)||20, pozoNombre:$("cPozoN").value.trim(), pozoMonto:num($("cPozoM").value)||0, inicio: inicioClub()});
-    if(f.id==="addMem"){ const n = $("newName").value.trim(); if(!n) return; await M.add({apodo:n, deudaInicial:num($("newDebt").value)||0, pagadoInicial:0, uid:null, unido:Date.now()}); }
-    if(f.dataset.mem){ const m = miembros.find(x=>x.id===f.dataset.mem); await M.doc(m.id).update({apodo:f.apodo.value.trim()||m.apodo, deudaInicial:num(f.deuda.value)||0}); }
+    if(f.id==="addMem"){ const n = $("newName").value.trim(); if(!n) return; const email = $("newEmail").value.trim().toLowerCase(); await M.add({apodo:n, email, deudaInicial:num($("newDebt").value)||0, pagadoInicial:0, uid:null, unido:Date.now()}); await guardarPermitidos([...miembros, {email}]); }
+    if(f.dataset.mem){ const m = miembros.find(x=>x.id===f.dataset.mem); const email = f.email.value.trim().toLowerCase(); await M.doc(m.id).update({apodo:f.apodo.value.trim()||m.apodo, email, deudaInicial:num(f.deuda.value)||0}); await guardarPermitidos(miembros.map(x => x.id===m.id ? {...x, email} : x)); }
     if(f.dataset.abono){ const m = miembros.find(x=>x.id===f.dataset.abono), v = num(f.v.value); if(!v) return; await M.doc(m.id).update({pagadoInicial:(num(m.pagadoInicial)||0)+v}); }
     toast("Guardado");
   }catch(err){ console.error(err); setStatus("No se pudo guardar: " + (err.message||"")); }
@@ -409,9 +441,9 @@ render();
 function cargar(){}   // con onSnapshot todo se actualiza solo
 let subsFS = [];
 function escuchar(){
-  const err = e => { console.error(e); setStatus("Se perdió la conexión. Recarga la página."); };
+  const err = e => { console.error(e); if(e && e.code === "permission-denied"){ if(!isAdmin && gate.modo !== "noauth"){ gate.modo = "noauth"; subsFS.forEach(f=>f()); subsFS = []; mostrarGate(); } return; } setStatus("Se perdió la conexión. Recarga la página."); };
   const on = (q, fn) => subsFS.push(q.onSnapshot(s => { fn(s); setStatus(""); render(); hidratar(); }, err));
-  on(fs.collection("miembros"), s => miembros = s.docs.map(d=>({id:d.id, ...d.data()})).sort((a,b)=>(a.unido||0)-(b.unido||0)));
+  on(fs.collection("miembros"), s => { miembros = s.docs.map(d=>({id:d.id, ...d.data()})).sort((a,b)=>(a.unido||0)-(b.unido||0)); cargado = true; autoVincular(); });
   on(fs.collection("entrenos").orderBy("ts","desc").limit(2000), s => entrenos = s.docs.map(d=>({id:d.id, ...d.data()})));
   on(fs.collection("estados"), s => { estados = {}; s.docs.forEach(d => estados[d.id] = {id:d.id, ...d.data()}); });
   on(fs.collection("pedidos"), s => pedidos = s.docs.map(d=>({id:d.id, ...d.data()})));
@@ -429,7 +461,7 @@ $("aSwitch").onclick = () => { modoAlta = !modoAlta; $("authTitle").textContent 
 $("authForm").addEventListener("submit", async e=>{
   e.preventDefault(); $("aGo").disabled = true; $("aMsg").textContent = "";
   const email = $("aEmail").value.trim(), password = $("aPass").value, A = firebase.auth();
-  try{ modoAlta ? await A.createUserWithEmailAndPassword(email, password) : await A.signInWithEmailAndPassword(email, password); }
+  try{ if(modoAlta){ const r = await A.createUserWithEmailAndPassword(email, password); try{ await r.user.sendEmailVerification(); }catch(_){} } else await A.signInWithEmailAndPassword(email, password); }
   catch(err){ const c = err.code||""; $("aMsg").textContent = c.includes("invalid") || c.includes("wrong") || c.includes("not-found") ? "Correo o contraseña incorrectos." : c.includes("email-already") ? "Ese correo ya tiene cuenta: usa Entrar." : c.includes("weak") ? "La contraseña debe tener al menos 6 caracteres." : err.message; }
   finally{ $("aGo").disabled = false; }
 });
@@ -445,7 +477,7 @@ $("adminBtn").onclick = async () => {
       await ref.set({meta:4, multa:20, pozoNombre:"", pozoMonto:0, inicio:1798434000000, adminUid:myId});
       const b = fs.batch(); MIEMBROS_INICIALES.forEach(([apodo, deuda], i) => b.set(fs.collection("miembros").doc(), {apodo, deudaInicial:deuda, pagadoInicial:0, uid:null, unido:1798434000000 + i}));
       await b.commit();
-      toast("Club configurado. Ahora toca tu nombre.");
+      toast("Club configurado. Ahora pon los correos en Pozo → Miembros.");
     } else { await ref.update({adminUid:myId}); toast("Ahora eres el administrador"); }
   }catch(err){ console.error(err); setStatus("Ya hay un administrador."); }
 };
@@ -473,19 +505,22 @@ $("notifBtn").onclick = async () => {
 };
 if("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(()=>{});
 
+function arrancarSesion(u){
+  session = u; myId = u?.uid || null; db = u ? fs : null; myEmail = (u?.email || "").toLowerCase();
+  gate.modo = null; cargado = false; autoVincular.hecho = false;
+  $("authForm").hidden = !!u; $("headActs").hidden = !u;
+  subsFS.forEach(f=>f()); subsFS = [];
+  if(!u){ miembros = []; entrenos = []; isAdmin = false; $("view").innerHTML = ""; $("joinBox").hidden = true; renderHead(); $("me").textContent = "Inicia sesión para entrar"; $("regBtn").hidden = true; return; }
+  if(!u.emailVerified){ gate.modo = "verificar"; $("me").textContent = myEmail; mostrarGate(); return; }
+  setStatus("Cargando…"); escuchar(); estadoNotif();
+  $("iosHint").hidden = !(esIOS && !instalada);
+}
 /* ---------- arranque ---------- */
 (async ()=>{
   if(!window.firebase || !C.firebase){ setStatus("Falta la configuración de Firebase."); return; }
   firebase.initializeApp(C.firebase);
   fs = firebase.firestore();
   try{ await fs.enablePersistence({synchronizeTabs:true}); }catch(_){}
-  firebase.auth().onAuthStateChanged(async u => {
-    session = u; myId = u?.uid || null; db = u ? fs : null;
-    $("authForm").hidden = !!u; $("headActs").hidden = !u;
-    subsFS.forEach(f=>f()); subsFS = [];
-    if(!u){ miembros = []; entrenos = []; isAdmin = false; $("view").innerHTML = ""; renderHead(); $("me").textContent = "Inicia sesión para entrar"; $("regBtn").hidden = true; $("joinBox").hidden = true; return; }
-    setStatus("Cargando…"); escuchar(); estadoNotif();
-    $("iosHint").hidden = !(esIOS && !instalada);
-  });
+  firebase.auth().onAuthStateChanged(arrancarSesion);
 })();
 }
