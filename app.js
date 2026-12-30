@@ -542,6 +542,20 @@ $("notifBtn").onclick = () => {
 };
 $("notifSi").onclick = () => { $("notifInvite").hidden = true; activarNotif(); };
 $("notifNo").onclick = () => { invitoCerrado = true; $("notifInvite").hidden = true; };
+/* ---------- instalar como app ---------- */
+let promptInst = null;
+function mostrarInstalar(){
+  const ios = esIOS, card = $("instalar");
+  let no = false; try{ no = !!sessionStorage.getItem("famInstNo"); }catch(_){}
+  if(instalada || no){ card.hidden = true; return; }
+  $("instIOS").hidden = !ios; $("instAndroid").hidden = ios || !promptInst; $("instBtn").hidden = ios || !promptInst;
+  card.hidden = !(ios || promptInst);
+}
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); promptInst = e; mostrarInstalar(); });
+addEventListener("appinstalled", () => { promptInst = null; $("instalar").hidden = true; toast("¡Listo! Abre FAM Club desde el ícono"); });
+$("instBtn").onclick = async () => { if(!promptInst) return; promptInst.prompt(); await promptInst.userChoice.catch(()=>{}); promptInst = null; mostrarInstalar(); };
+$("instNo").onclick = () => { try{ sessionStorage.setItem("famInstNo","1"); }catch(_){} $("instalar").hidden = true; };
+mostrarInstalar();
 if("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(()=>{});
 
 function arrancarSesion(u){

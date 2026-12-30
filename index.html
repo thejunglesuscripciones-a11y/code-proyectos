@@ -69,7 +69,18 @@ nav button[aria-selected=true]{background:var(--ink);color:var(--bg);border-colo
       <span class="muted" style="font-size:14px">Te avisamos cuando alguien del club entrena, cuando te dan visto bueno y el sábado si te faltan días. Puedes apagarlos cuando quieras con el botón de arriba.</span>
       <div class="row"><button class="btn" type="button" id="notifSi" style="background:var(--gold);color:var(--on-acc);border-color:var(--gold)">Activar avisos</button><button class="btn" type="button" id="notifNo">Ahora no</button></div>
     </div>
-    <p id="iosHint" class="muted" style="margin:0;font-size:13px" hidden>En iPhone: toca Compartir → <b>Agregar a inicio</b> y abre FAM Club desde el ícono para recibir notificaciones.</p>
+    <p id="iosHint" hidden></p>
+    <div id="instalar" class="card" hidden style="border-color:var(--gold)">
+      <b style="font-family:Oswald,sans-serif;font-size:18px;letter-spacing:.5px">📲 Ten FAM Club como app</b>
+      <div id="instAndroid" hidden><span class="muted" style="font-size:14px">Instálala y te queda el ícono en el celular, se abre a pantalla completa y te llegan los avisos.</span></div>
+      <ol id="instIOS" hidden style="margin:0;padding-left:20px;display:grid;gap:6px;font-size:14px">
+        <li>Ábrela en <b>Safari</b> (si estás en WhatsApp: toca ⋯ → <b>Abrir en Safari</b>).</li>
+        <li>Toca el botón <b>Compartir</b> <span aria-hidden="true">⬆️</span> abajo.</li>
+        <li>Elige <b>Agregar a inicio</b> y luego <b>Agregar</b>.</li>
+        <li>Abre FAM Club desde el ícono nuevo y entra con Google.</li>
+      </ol>
+      <div class="row"><button class="btn" type="button" id="instBtn" hidden style="background:var(--gold);color:var(--on-acc);border-color:var(--gold)">Instalar app</button><button class="btn" type="button" id="instNo">Ahora no</button></div>
+    </div>
     <nav role="tablist" aria-label="Secciones">
       <button role="tab" data-v="semana" aria-selected="true">Semana</button>
       <button role="tab" data-v="muro" aria-selected="false">Muro</button>
