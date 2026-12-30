@@ -477,8 +477,9 @@ $("authForm").addEventListener("submit", async e=>{
   finally{ $("aGo").disabled = false; }
 });
 $("aGoogle").onclick = async () => {
-  try{ await firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()); }
-  catch(err){ if(!/popup-closed|cancelled/.test(err.code||"")) $("aMsg").textContent = "No se pudo entrar con Google. Prueba con correo y contraseña."; }
+  const prov = new firebase.auth.GoogleAuthProvider(); prov.setCustomParameters({prompt:"select_account"});
+  try{ if(C.authProxy && (esIOS || instalada)) return await firebase.auth().signInWithRedirect(prov); await firebase.auth().signInWithPopup(prov); }
+  catch(err){ if(!/popup-closed|cancelled/.test(err.code||"")) $("aMsg").textContent = "No se pudo entrar con Google. Abre el link directo en Safari o Chrome (no dentro de otra app) e intenta de nuevo."; }
 };
 $("logoutBtn").onclick = () => firebase.auth().signOut();
 $("adminBtn").onclick = async () => {
@@ -556,7 +557,9 @@ function arrancarSesion(u){
 /* ---------- arranque ---------- */
 (async ()=>{
   if(!window.firebase || !C.firebase){ setStatus("Falta la configuración de Firebase."); return; }
+  if(C.authProxy && /vercel\.app$/.test(location.hostname)) C.firebase.authDomain = location.hostname; // login en el mismo dominio (iPhone)
   firebase.initializeApp(C.firebase);
+  firebase.auth().getRedirectResult().catch(err => { console.error(err); setStatus("No se pudo entrar con Google. Abre el link en Safari o Chrome."); });
   fs = firebase.firestore();
   try{ await fs.enablePersistence({synchronizeTabs:true}); }catch(_){}
   firebase.auth().onAuthStateChanged(arrancarSesion);
