@@ -381,6 +381,17 @@ async function autoVincular(){
   try{ await fs.collection("miembros").doc(m.id).update({uid:myId}); toast(`¡Bienvenido, ${m.apodo}!`); }
   catch(err){ autoVincular.hecho = false; console.error(err); }
 }
+// Decide si mostrar "correo no autorizado": solo si no es admin y no puede leer la lista de correos.
+async function revisarAcceso(){
+  if(revisarAcceso.corriendo || gate.modo) return;
+  revisarAcceso.corriendo = true;
+  try{
+    const c = await fs.collection("config").doc("club").get({source:"server"}).catch(()=>null);
+    if(c && c.exists && c.data().adminUid === myId){ isAdmin = true; return; }
+    try{ await fs.collection("config").doc("permitidos").get({source:"server"}); }
+    catch(e){ if(e.code === "permission-denied"){ gate.modo = "noauth"; subsFS.forEach(f=>f()); subsFS = []; mostrarGate(); } }
+  } finally { revisarAcceso.corriendo = false; }
+}
 async function guardarPermitidos(lista){
   const emails = [...new Set(lista.map(m => (m.email||"").trim().toLowerCase()).filter(Boolean))];
   await fs.collection("config").doc("permitidos").set({emails, ts:Date.now()});
@@ -441,7 +452,7 @@ render();
 function cargar(){}   // con onSnapshot todo se actualiza solo
 let subsFS = [];
 function escuchar(){
-  const err = e => { console.error(e); if(e && e.code === "permission-denied"){ if(!isAdmin && gate.modo !== "noauth"){ gate.modo = "noauth"; subsFS.forEach(f=>f()); subsFS = []; mostrarGate(); } return; } setStatus("Se perdió la conexión. Recarga la página."); };
+  const err = e => { console.error("FAM", e && e.code, e && e.message); if(e && e.code === "permission-denied"){ revisarAcceso(); return; } setStatus("Se perdió la conexión. Recarga la página."); };
   const on = (q, fn) => subsFS.push(q.onSnapshot(s => { fn(s); setStatus(""); render(); hidratar(); }, err));
   on(fs.collection("miembros"), s => { miembros = s.docs.map(d=>({id:d.id, ...d.data()})).sort((a,b)=>(a.unido||0)-(b.unido||0)); cargado = true; autoVincular(); });
   on(fs.collection("entrenos").orderBy("ts","desc").limit(2000), s => entrenos = s.docs.map(d=>({id:d.id, ...d.data()})));
