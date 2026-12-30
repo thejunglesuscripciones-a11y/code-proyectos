@@ -1,5 +1,7 @@
 # FAM Club
 
+App: https://famclub-nu.vercel.app
+
 App del club: cada miembro registra sus entrenamientos (foto suya + foto del reloj), el tablero semanal muestra quién cumplió, el pozo suma las multas y llegan notificaciones al celular.
 
 - **Frontend:** `index.html` + `app.js` (web instalable, sin compilación).
