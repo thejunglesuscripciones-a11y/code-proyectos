@@ -17,6 +17,12 @@ module.exports = async (req, res) => {
     const meta = cfg?.meta || 4, multa = Number(cfg?.multa) || 20, hoyWs = weekStart(Date.now());
     const borrar = id => db.del("subs/" + id);
 
+    // Verificación sin efectos: confirma que la cuenta de servicio lee la base. No envía avisos.
+    if (tipo === "prueba") {
+      const ws = hoyWs - WEEK, activos = miembros.filter(m => (m.unido || 0) < ws + WEEK);
+      return res.json({ ok: true, miembros: miembros.length, suscripciones: subs.length, entrenos: entrenos.length, semanaCerrada: new Date(ws).toISOString(), fallarian: activos.filter(m => diasSemana(entrenos, m.id, ws) < meta).map(m => m.apodo) });
+    }
+
     if (tipo === "recordatorio") {
       const quedan = 7 - ((local(Date.now()).getUTCDay() + 6) % 7);
       let n = 0;
