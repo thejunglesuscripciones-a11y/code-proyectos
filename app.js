@@ -127,6 +127,8 @@ function racha(mid){
   while(ws >= inicioClub() && (diasDe(mid, ws) >= cfg.meta || estadoDe(mid, ws)==="comodin")){ n++; ws -= WEEK; }
   return n;
 }
+// la mejor racha de la historia: las medallas de racha no se pierden si la racha se corta
+function rachaMax(mid){ let n = 0, max = 0; for(const w of cerradas()){ n = diasDe(mid, w) >= cfg.meta ? n + 1 : 0; max = Math.max(max, n); } return Math.max(max, racha(mid)); }
 const kcalDe = e => num(e.kcal) || 0;
 const mismoMes = (ts, ref = new Date()) => { const d = new Date(ts); return d.getMonth()===ref.getMonth() && d.getFullYear()===ref.getFullYear(); };
 // Medallas personalizadas: definiciones y dibujo en /medallas.js (FAM_MEDALLAS)
@@ -142,7 +144,7 @@ function statsMedallas(mid){
   const mesK = {}; es.forEach(e=>{ const d = new Date(e.ts), k = d.getFullYear()*12+d.getMonth(); mesK[k] = (mesK[k]||0) + kcalDe(e); });
   const perfectas = cerradas().filter(w=>{ const ms = miembros.filter(m=>(m.unido||0) < w+WEEK); return ms.length && ms.some(m=>m.id===mid) && ms.every(m=>diasDe(m.id,w) >= cfg.meta || estadoDe(m.id,w)==="perdonado"); }).length;
   return {
-    dias: new Set(es.map(e=>dayKey(e.ts))).size, racha: racha(mid),
+    dias: new Set(es.map(e=>dayKey(e.ts))).size, racha: rachaMax(mid),
     maxSem: Math.max(0, ...semanas.map(ws=>diasDe(mid, ws))),
     madrugadas: new Set(es.filter(e=>new Date(e.ts).getHours()<7).map(e=>dayKey(e.ts))).size,
     km: es.reduce((t,e)=>t+(num(e.km)||0),0), kmTipo, nTipo,
@@ -214,6 +216,7 @@ function render(){
   renderHead();
   if(gate.modo || !session) { if(!session) $("view").innerHTML = ""; return; }
   document.querySelectorAll("nav.tabs [data-v]").forEach(b=>b.setAttribute("aria-selected", b.dataset.v===vista));
+  if(vista!=="semana") fondo(0);
   ({semana:vSemana, muro:vMuro, pozo:vPozo, ranking:vRanking, reglas:vReglas})[vista]();
   aplicarFx();
 }
@@ -239,13 +242,17 @@ function vSemana(){
   }
   // héroe: tu semana (un solo número protagonista)
   let hero = "";
+  fondo(me && actual ? diasDe(me.id, ws)/meta : 0);
   if(me){
     const d = diasDe(me.id, ws), r = racha(me.id), falta = Math.max(0, meta-d);
+    const hito = HITOS.find(h=>h>r) || null, prev = [...HITOS].reverse().find(h=>h<=r) || 0;
     const txt = d>=meta ? "Semana cumplida." : actual ? `Te ${falta===1?"falta 1 entreno":`faltan ${falta} entrenos`} para no poner al pozo.` : cerrada ? `No llegaste a ${meta}.` : "";
     hero = `<section class="hero">
-      <div class="hero-top"><div class="big">${d}<small>de ${meta}</small></div>${r>0?`<span class="note">${r===1?"1 semana cumplida":`${r} semanas seguidas`}</span>`:""}</div>
+      <div class="hero-top"><div class="big">${d}<small>de ${meta}</small></div>
+        <div class="racha ${r?"":"cero"}" aria-label="Racha de ${r} semanas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8c1.3 3.4 5.2 5.2 5.2 9.9a5.2 5.2 0 0 1-10.4 0c0-2.5 1.2-4 2.5-5 .1 2.4 1.3 3.6 2.7 3.6 0-3.6-1.4-5.7 0-8.5z"/></svg><b>${r}</b><span>${r===1?"semana":"semanas"}</span></div></div>
       ${segs(d, meta)}
       <p class="muted">${txt}</p>
+      ${hito ? `<div class="hito"><div class="hito-t"><span>Próximo hito de racha</span><b>${hito} semanas</b></div><div class="hbar"><i style="width:${Math.round((r-prev)/(hito-prev)*100)}%"></i></div></div>` : ""}
     </section>`;
   }
   const rows = [...miembros].sort((a,b)=>diasDe(b.id,ws)-diasDe(a.id,ws) || a.apodo.localeCompare(b.apodo)).map(m=>{
@@ -283,6 +290,8 @@ function vSemana(){
     </section>
     <p class="note">Cada lunes se cierra la semana anterior. Quien no llegó a ${meta} pone ${money(multa)} al pozo. <button class="link" id="verReglas" style="min-height:0">Ver reglas</button></p>`;
 }
+const HITOS = [4,8,12,26,52];
+function fondo(p){ const g = $("glow"); if(!g) return; g.style.opacity = Math.max(0, Math.min(1, p)).toFixed(2); g.classList.toggle("lleno", p>=1); }
 function rachaClub(){
   const ok = w => { const act = miembros.filter(m => (m.unido||0) < w + WEEK); return act.length && act.every(m => diasDe(m.id, w) >= cfg.meta || ["comodin","perdonado"].includes(estadoDe(m.id, w))); };
   const ws = cerradas(); let actual = 0, mejor = 0, run = 0;
@@ -470,6 +479,9 @@ $("iaEditar").onclick = () => { $("iaEdit").hidden = false; $("iaEditar").hidden
 ["minR","kmR","kcalR"].forEach(id => $(id).addEventListener("input", () => { iaEditado = true; }));
 function syncForm(){
   if(!$("iaBox").hidden) datosIA();
+  const pasos = [true, !!(fotoYo && fotoRel), !!(fotoYo && fotoRel) && !iaLeyendo];
+  document.querySelectorAll("#regPasos i").forEach((x,k)=>x.classList.toggle("on", pasos[k]));
+  $("regPasosT").textContent = !pasos[1] ? "Paso 2 de 3: sube tus dos fotos" : iaLeyendo ? "Paso 2 de 3: la IA está leyendo" : "Paso 3 de 3: revisa y guarda";
   $("reqR").textContent = ""; $("reqR").className = "";
   ["phYo","phRel"].forEach(id=>{ const ok = id==="phYo" ? fotoYo : fotoRel; if(ok) $(id).classList.remove("err"); });
 }
@@ -489,17 +501,33 @@ async function pick(input, ph, set){
   try{ const b = await shrink(f); set(b); ph.innerHTML = `<img src="${URL.createObjectURL(b)}" alt="Foto elegida">`; mv(ph.firstChild,[{opacity:0, transform:"scale(.96)"},{opacity:1, transform:"scale(1)"}],{duration:240}); }catch(_){ set(null); ph.innerHTML = `<span>No se pudo leer la foto. Elige otra.</span>`; }
   syncForm();
 }
-function celebrar(d){
-  $("celeN").textContent = `${d}/${cfg.meta}`; const c = $("cele"); c.hidden = false;
+let celeTxtShare = "";
+function celebrar(d, o = {}){
+  const c = $("cele"), me = yo(), r = me ? racha(me.id) : 0, nueva = o.nuevas && o.nuevas[0];
+  $("celeH").textContent = o.cumplio ? "Semana cumplida" : nueva && o.dup ? "Medalla nueva" : "Día sumado";
+  $("celeN").innerHTML = `${d}<small>de ${cfg.meta}</small>`;
+  $("celeSegs").innerHTML = segs(Math.min(d, cfg.meta), cfg.meta);
+  $("celeTxt").textContent = o.cumplio ? "Ya no pones al pozo esta semana." : d >= cfg.meta ? "Semana ya cumplida. Suma para tus medallas." : `${cfg.meta-d===1?"Falta 1 día":`Faltan ${cfg.meta-d} días`} para cumplir la semana.`;
+  $("celeMed").innerHTML = nueva ? `<div class="cm-new">${MED().svg(nueva.d, nueva.v, {uid:"cele"})}<div><span>Medalla nueva</span><b>${esc(nueva.d.n)}</b><p>${esc(nueva.d.como)}</p></div></div>`
+    : o.proxima ? `<div class="cm-next"><span>Próxima medalla</span><b>${esc(o.proxima.d.n)}</b><div class="mbar"><i style="width:${Math.min(100, o.proxima.v/o.proxima.d.meta*100)}%"></i></div><p class="note">${fmtMed(Math.min(o.proxima.v, o.proxima.d.meta), "")}de ${fmtMed(o.proxima.d.meta, o.proxima.d.u)}</p></div>` : "";
+  celeTxtShare = `FAM Club: ${me?.apodo || ""} sumó un día. Va ${d} de ${cfg.meta} esta semana${r?`, racha de ${r} ${r===1?"semana":"semanas"}`:""}.${nueva?` Ganó la medalla ${nueva.d.n}.`:""}`;
+  c.hidden = false;
   setTimeout(()=>{ // después de que se llena la casilla
     mv(c,[{opacity:0},{opacity:1}],{duration:200});
     mv($("celeN"),[{opacity:0, transform:"scale(.6)"},{opacity:1, transform:"scale(1)"}],{duration:500, easing:E.pop, delay:80});
-    [...c.querySelectorAll("h2,p,button")].forEach((x,i)=>mv(x,[{opacity:0, transform:"translateY(8px)"},{opacity:1, transform:"none"}],{duration:300, delay:300+i*60}));
-    const sp = $("sparks"); sp.innerHTML = RM ? "" : Array.from({length:14},()=>"<i></i>").join("");
+    const ms = c.querySelector(".cm-new .msvg"); if(ms){ mv(ms,[{transform:"scale(.4) rotateY(0deg)", opacity:0},{transform:"scale(1.08) rotateY(300deg)", opacity:1, offset:.7},{transform:"scale(1) rotateY(360deg)"}],{duration:900, delay:420});
+      const br = ms.querySelector(".m-brillo"); if(br) mv(br,[{transform:"skewX(-20deg) translateX(0)"},{transform:"skewX(-20deg) translateX(130px)"}],{duration:700, delay:1300, easing:E.io}); }
+    const nb = c.querySelector(".cm-next .mbar i"); if(nb) mv(nb,[{transform:"scaleX(0)"},{transform:"scaleX(1)"}],{duration:700, delay:500});
+    [...c.querySelectorAll("h2,p,button,.segs,.cm-next,.cm-new>div")].forEach((x,i)=>mv(x,[{opacity:0, transform:"translateY(8px)"},{opacity:1, transform:"none"}],{duration:300, delay:300+i*60}));
+    const sp = $("sparks"); sp.innerHTML = RM || !(o.cumplio || nueva) ? "" : Array.from({length:14},()=>"<i></i>").join("");
     [...sp.children].forEach((p,i)=>{ const ang = i/14*Math.PI*2 + Math.random()*.3, r = 90 + Math.random()*60;
       p.animate([{opacity:1, transform:`rotate(${ang}rad) translateY(0) scaleY(1)`},{opacity:0, transform:`rotate(${ang}rad) translateY(-${r}px) scaleY(.4)`}],{duration:700, delay:160+Math.random()*80, easing:E.out, fill:"forwards"}); });
   }, 650);
 }
+$("celeShare").onclick = async () => {
+  try{ if(navigator.share){ await navigator.share({text:celeTxtShare}); return; } }catch(_){ return; }
+  location.href = "https://wa.me/?text=" + encodeURIComponent(celeTxtShare);
+};
 $("celeOk").onclick = () => mv($("cele"),[{opacity:1},{opacity:0}],{duration:200}).finished.then(()=>{ $("cele").hidden = true; $("cele").getAnimations({subtree:true}).forEach(a=>a.cancel()); });
 /* cuenta */
 $("acctBtn").onclick = () => { abrirHoja($("cuenta")); estadoNotif(); };
@@ -524,14 +552,20 @@ $("regForm").addEventListener("submit", async e=>{
     const d = {mid, tipo:$("tipoR").value, min:num($("minR").value), km:num($("kmR").value), kcal:num($("kcalR").value), nota:$("notaR").value.trim(), foto:a, fotoReloj:b, ok:{}, anulado:false, por:myId, ts:Date.now(),
       ia: iaRes ? {min:iaRes.min, km:iaRes.km, kcal:iaRes.kcal, tipo:iaRes.tipo, esReloj:iaRes.esReloj, confianza:iaRes.confianza, modelo:iaRes.modelo, editado:iaEditado} : null};
     const ws = weekStart(Date.now()), antes = diasDe(mid, ws);
+    const ganadas0 = new Set(medallas(mid).filter(x=>x.on).map(x=>x.d.id));
     const ref = fs.collection("entrenos").doc(); await ref.set(d);
     const nuevo = {id:ref.id, ...d};
+    const yaEsta = entrenos.some(x=>x.id===ref.id); if(!yaEsta) entrenos.push(nuevo);
+    const medNuevas = medallas(mid).filter(x=>x.on && !ganadas0.has(x.d.id));
+    const proxima = medallas(mid).filter(x=>!x.on).sort((p,q)=>q.v/q.d.meta - p.v/p.d.meta)[0];
+    if(!yaEsta) entrenos.pop();
     closeR();
     if(valido(nuevo) && mid===yo()?.id){ const dup0 = entrenos.some(x=>x.mid===mid && x.id!==nuevo.id && valido(x) && dayKey(x.ts)===dayKey(nuevo.ts));
       if(!dup0){ fx.celda = {mid, d:(new Date(nuevo.ts).getDay()+6)%7, de:antes, a:antes+1}; semanaVer = weekStart(Date.now()); if(vista!=="semana") irA("semana"); else render(); } }
     if(!valido(nuevo)) toast("Guardado, pero no llega al mínimo. No cuenta para la semana.");
     else { const dup = entrenos.some(x=>x.mid===mid && x.id!==nuevo.id && valido(x) && dayKey(x.ts)===dayKey(nuevo.ts)); const des = antes + (dup?0:1);
-      if(des >= cfg.meta && antes < cfg.meta && mid===yo()?.id) celebrar(des); else setTimeout(()=>toast(`Entreno válido. Vas ${des} de ${cfg.meta} esta semana.`), 500); }
+      if(mid===yo()?.id && (!dup || medNuevas.length)) celebrar(des, {cumplio: des >= cfg.meta && antes < cfg.meta, nuevas: medNuevas, proxima, dup});
+      else setTimeout(()=>toast(`Entreno válido. Vas ${des} de ${cfg.meta} esta semana.`), 500); }
     avisar({tipo:"entreno", id:nuevo.id});
   }catch(err){ console.error(err); setStatus("No se pudo guardar. Inténtalo otra vez."); }
   finally{ $("saveR").textContent = "Guardar entreno"; $("saveR").disabled = false; }
@@ -542,7 +576,7 @@ function avisar(body){
 }
 
 /* ---------- acceso: lista de correos autorizados ---------- */
-let myEmail = "", cargado = false;
+let myEmail = "", cargado = false, entrenosListos = false;
 const gate = {modo:null};
 function mostrarGate(){
   splashListo(); $("joinBox").hidden = false; $("tabs").hidden = true; $("view").innerHTML = "";
@@ -648,6 +682,26 @@ $("view").addEventListener("submit", async e=>{
   }catch(err){ console.error(err); setStatus("No se pudo guardar: " + (err.message||"")); }
 });
 
+/* ---------- bienvenida: solo la primera vez ---------- */
+const PASOS_BV = () => [
+  {t:`${cfg.meta} entrenos por semana`, p:"Uno por día cuenta, de lunes a domingo. Cada lunes a las 00:00 se cierra la semana.", art:`<div class="bv-cells">${[1,1,0,1,1,0,0].map(x=>`<i class="${x?"on":""}"></i>`).join("")}</div>`},
+  {t:"Dos fotos por entreno", p:"Una tuya y una del reloj. La IA lee los minutos, los km y las calorías.", art:`<div class="bv-shots"><span>${ico("cam")}Tú</span><span>${ico("watch")}Reloj</span></div>`},
+  {t:"Si no cumples", p:`Pones ${money(num(cfg.multa)||20)} al pozo del club. Con medallas, racha y empujones del grupo es más fácil llegar.`, art:`<div class="bv-big">${money(num(cfg.multa)||20)}</div>`}
+];
+function bienvenida(){
+  let visto = true; try{ visto = !!localStorage.getItem("famBienvenida"); }catch(_){}
+  if(visto || !yo() || gate.modo) return;
+  const el = $("bienv"), pasos = PASOS_BV(); let i = 0;
+  const pinta = () => { const x = pasos[i];
+    el.querySelector(".bv-art").innerHTML = x.art; el.querySelector("h2").textContent = x.t; el.querySelector("p").textContent = x.p;
+    el.querySelector(".bv-dots").innerHTML = pasos.map((_,j)=>`<i class="${j===i?"on":""}"></i>`).join("");
+    $("bvSig").textContent = i===pasos.length-1 ? "Empezar" : "Siguiente";
+    mv(el.querySelector(".bv-in"),[{opacity:0, transform:"translateX(16px)"},{opacity:1, transform:"none"}],{duration:280}); };
+  const fin = () => { try{ localStorage.setItem("famBienvenida","1"); }catch(_){} mv(el,[{opacity:1},{opacity:0}],{duration:200}).finished.then(()=>{ el.hidden = true; el.getAnimations({subtree:true}).forEach(a=>a.cancel()); }); };
+  $("bvSig").onclick = () => { if(i < pasos.length-1){ i++; pinta(); } else fin(); };
+  $("bvSaltar").onclick = fin;
+  el.hidden = false; mv(el,[{opacity:0},{opacity:1}],{duration:240}); pinta();
+}
 /* ---------- arranque ---------- */
 { const V = ["semana","muro","pozo","ranking","reglas"], h = location.hash.slice(1); let v = V.includes(h) ? h : null; if(!v){ try{ v = localStorage.getItem("vista"); }catch(_){} } if(V.includes(v)) vista = v; }
 render();
@@ -658,7 +712,7 @@ function escuchar(){
   const err = e => { console.error("FAM", e && e.code, e && e.message); if(e && e.code === "permission-denied"){ revisarAcceso(); return; } setStatus("Se perdió la conexión. Recarga la página."); };
   const on = (q, fn) => subsFS.push(q.onSnapshot(s => { fn(s); setStatus(""); render(); hidratar(); }, err));
   on(fs.collection("miembros"), s => { miembros = s.docs.map(d=>({id:d.id, ...d.data()})).sort((a,b)=>(a.unido||0)-(b.unido||0)); cargado = true; autoVincular(); splashListo(); if(yo() && !estadoNotif.ya){ estadoNotif.ya = true; estadoNotif(); } });
-  on(fs.collection("entrenos").orderBy("ts","desc").limit(2000), s => entrenos = s.docs.map(d=>({id:d.id, ...d.data()})));
+  on(fs.collection("entrenos").orderBy("ts","desc").limit(2000), s => { entrenos = s.docs.map(d=>({id:d.id, ...d.data()})); entrenosListos = true; });
   on(fs.collection("estados"), s => { estados = {}; s.docs.forEach(d => estados[d.id] = {id:d.id, ...d.data()}); });
   on(fs.collection("pedidos"), s => pedidos = s.docs.map(d=>({id:d.id, ...d.data()})));
   on(fs.collection("empujones").where("ws","==",weekStart(Date.now())), s => empujones = s.docs.map(d=>({id:d.id, ...d.data()})));
@@ -789,9 +843,18 @@ try{ splash.intro = !sessionStorage.getItem("famSplash"); sessionStorage.setItem
 })();
 function splashListo(){
   if(splash.fuera) return; splash.listo = true;
-  const espera = splash.intro && !RM ? Math.max(0, 950 - (performance.now() - splash.t0)) : 0;
-  setTimeout(()=>{ if(splash.fuera) return; splash.fuera = true; const s = $("splash");
-    mv(s,[{opacity:1},{opacity:0}],{duration:220, easing:"ease"}).finished.then(()=>s.remove()); }, espera);
+  let espera = splash.intro && !RM ? Math.max(0, 950 - (performance.now() - splash.t0)) : 0;
+  const me = yo();
+  if(splash.intro && me && !splash.saludo){ splash.saludo = true; // saludo con tu número, una vez por sesión
+    const d = diasDe(me.id, weekStart(Date.now())), f = Math.max(0, cfg.meta - d);
+    setTimeout(()=>{ if(splash.fuera) return; $("splash").classList.remove("ld"); $("splWord").innerHTML = `Hola, <b>${esc(me.apodo.split(" ")[0])}</b>`;
+      $("splTxt").textContent = entrenosListos ? (f ? `Vas ${d} de ${cfg.meta}. ${f===1?"Falta 1":`Faltan ${f}`}.` : `Semana cumplida: ${d} de ${cfg.meta}.`) : "";
+      mv($("splWord"),[{opacity:0, transform:"translateY(6px)"},{opacity:1, transform:"none"}],{duration:260}); mv($("splTxt"),[{opacity:0},{opacity:1}],{duration:260, delay:80});
+      $("splash").onclick = () => { espera = 0; splash.corte && splash.corte(); }; }, espera);
+    espera += 1100; }
+  const salir = ()=>{ if(splash.fuera) return; splash.fuera = true; const s = $("splash");
+    mv(s,[{opacity:1},{opacity:0}],{duration:220, easing:"ease"}).finished.then(()=>{ s.remove(); bienvenida(); }); };
+  splash.corte = salir; setTimeout(salir, espera);
 }
 /* ---------- arranque ---------- */
 (async ()=>{

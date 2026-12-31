@@ -233,8 +233,46 @@ nav.tabs button[aria-selected=true] svg{color:var(--gold);transform:translateY(-
 
 /* celebración */
 #cele{position:fixed;inset:0;z-index:11;background:rgb(0 0 0/.94);display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;padding:24px}
-#cele .medal-big{width:132px;height:132px;border-radius:50%;background:var(--gold);color:var(--on-gold);display:grid;place-items:center;font:700 44px/1 "Oswald",sans-serif}
 #cele h2{font:700 var(--t-num)/1 "Oswald",sans-serif}
+.cele-n{font:700 96px/.9 "Oswald",sans-serif;color:var(--gold);font-variant-numeric:tabular-nums}
+.cele-n small{font-size:24px;color:var(--muted);font-weight:500;margin-left:6px}
+#celeMed{width:min(340px,86vw)}
+.cm-new{display:grid;grid-template-columns:84px minmax(0,1fr);gap:14px;align-items:center;text-align:left;background:var(--raise);border:1px solid var(--gold);border-radius:18px;padding:14px;perspective:500px}
+.cm-new .msvg{width:84px;height:97px}
+.cm-new span,.cm-next span{font-size:13px;color:var(--gold)}
+.cm-new b,.cm-next b{display:block;font:500 22px/1.1 "Oswald",sans-serif}
+.cm-new p{font-size:14px;color:var(--muted);margin:2px 0 0}
+.cm-next{text-align:left;background:var(--raise);border-radius:18px;padding:14px;display:grid;gap:6px}
+.cele-acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.cele-acts .btn{min-width:150px}
+#glow{position:fixed;inset:0 0 auto 0;height:70vh;pointer-events:none;z-index:0;opacity:0;background:radial-gradient(110% 70% at 50% 0%,rgb(201 162 78/.22),transparent 70%);transition:opacity .8s cubic-bezier(.23,1,.32,1)}
+#glow.lleno{background:radial-gradient(110% 75% at 50% 0%,rgb(201 162 78/.36),transparent 72%)}
+.racha{display:flex;align-items:center;gap:6px;color:var(--gold)}
+.racha svg{width:22px;height:28px;fill:currentColor;transform-origin:50% 100%;animation:titila 1.8s ease-in-out infinite}
+.racha b{font:700 26px/1 "Oswald",sans-serif}
+.racha span{font-size:13px;color:var(--muted)}
+.racha.cero{color:var(--muted)}.racha.cero svg{animation:none;opacity:.5}
+@keyframes titila{50%{transform:scale(1.05,.96) rotate(1.5deg)}}
+.hito{display:grid;gap:6px}
+.hito-t{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+.hito-t b{color:var(--ink);font-weight:600}
+.hbar{height:5px;border-radius:3px;background:var(--hair);overflow:hidden}
+.hbar i{display:block;height:100%;background:var(--gold);border-radius:3px}
+.pasos{display:grid;gap:6px}
+#regPasos{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+#regPasos i{height:4px;border-radius:2px;background:var(--hair);transition:background .3s}
+#regPasos i.on{background:var(--gold)}
+.ia-datos .ok b::after{content:" ✓";color:var(--ok)}
+#bienv{position:fixed;inset:0;z-index:12;background:#000;display:grid;grid-template-rows:auto 1fr auto auto;gap:20px;padding:calc(env(safe-area-inset-top) + 16px) 24px calc(env(safe-area-inset-bottom) + 24px);max-width:560px;margin:0 auto}
+#bvSaltar{justify-self:end;color:var(--muted)}
+.bv-in{display:grid;align-content:center;gap:14px}
+.bv-in h2{font:700 40px/1.02 "Oswald",sans-serif}
+.bv-in p{font-size:17px}
+.bv-art{min-height:120px;display:grid;align-items:end}
+.bv-cells{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.bv-cells i{aspect-ratio:1;border-radius:8px;background:var(--hair)}.bv-cells i.on{background:var(--gold)}
+.bv-shots{display:grid;grid-template-columns:1fr 1fr;gap:10px}.bv-shots span{aspect-ratio:4/3;border:1px dashed var(--hair);border-radius:14px;display:grid;place-items:center;align-content:center;gap:6px;color:var(--muted)}
+.bv-big{font:700 72px/1 "Oswald",sans-serif;color:var(--gold)}
+.bv-dots{display:flex;gap:6px;justify-content:center}.bv-dots i{width:6px;height:6px;border-radius:3px;background:var(--hair);transition:width .3s}.bv-dots i.on{width:22px;background:var(--gold)}
 #sparks{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
 #sparks i{position:absolute;width:6px;height:14px;border-radius:2px;background:var(--gold);left:-3px;top:-7px;opacity:0}
 
@@ -317,6 +355,7 @@ nav.tabs button[aria-selected=true] svg{color:var(--gold);transform:translateY(-
   <symbol id="i-google" viewBox="0 0 24 24"><path d="M20 12.2c0-.6-.1-1.2-.2-1.7H12v3.3h4.5a3.9 3.9 0 0 1-1.7 2.5v2h2.7c1.6-1.5 2.5-3.6 2.5-6.1z"/><path d="M12 20.5c2.3 0 4.2-.8 5.5-2.1l-2.7-2a5 5 0 0 1-7.5-2.7H4.5v2.1a8.5 8.5 0 0 0 7.5 4.7zM7.3 13.7a5 5 0 0 1 0-3.4V8.2H4.5a8.5 8.5 0 0 0 0 7.6zM12 6.9c1.3 0 2.4.4 3.3 1.3l2.4-2.4A8.5 8.5 0 0 0 4.5 8.2l2.8 2.1A5 5 0 0 1 12 6.9z"/></symbol>
 </svg>
 
+<div id="glow" aria-hidden="true"></div>
 <div id="splash" aria-hidden="true"><svg viewBox="0 0 100 100"><rect class="q" x="22" y="22" width="25" height="25" rx="5" fill="#C9A24E"/><rect class="q" x="53" y="22" width="25" height="25" rx="5" fill="#C9A24E"/><rect class="q" x="22" y="53" width="25" height="25" rx="5" fill="#C9A24E"/><rect class="q" x="53" y="53" width="25" height="25" rx="5" fill="#2A2620"/></svg><div id="splWord">FAM <b>CLUB</b></div><div id="splTxt">Conectando con el club</div></div>
 <header class="top">
   <span class="mark"><svg viewBox="0 0 100 100" width="22" height="22" style="vertical-align:-3px;margin-right:8px"><rect x="22" y="22" width="25" height="25" rx="5" fill="#C9A24E"/><rect x="53" y="22" width="25" height="25" rx="5" fill="#C9A24E"/><rect x="22" y="53" width="25" height="25" rx="5" fill="#C9A24E"/><rect x="53" y="53" width="25" height="25" rx="5" fill="#2A2620"/></svg>FAM <b>CLUB</b></span>
@@ -381,6 +420,7 @@ nav.tabs button[aria-selected=true] svg{color:var(--gold);transform:translateY(-
 <form class="sheet" id="regForm" hidden novalidate>
   <div class="sh-top"><h2>Nuevo entreno</h2><button class="iconbtn" type="button" id="cancelR" aria-label="Cerrar"><svg class="i"><use href="#i-x"/></svg></button></div>
   <div class="sh-body">
+    <div class="pasos"><div id="regPasos" aria-hidden="true"><i class="on"></i><i></i><i></i></div><span class="note" id="regPasosT" aria-live="polite">Paso 2 de 3: sube tus dos fotos</span></div>
     <label class="f" for="paraR" id="paraBox" hidden>Registrar para
       <select id="paraR"></select>
     </label>
@@ -426,11 +466,20 @@ nav.tabs button[aria-selected=true] svg{color:var(--gold);transform:translateY(-
   </div>
 </section>
 
-<div id="cele" hidden role="dialog" aria-label="Semana cumplida">
-  <div id="sparks"></div><div class="medal-big" id="celeN">4/4</div>
-  <h2>Semana cumplida</h2>
-  <p class="muted" id="celeTxt">Ya no pones al pozo esta semana.</p>
-  <button class="btn gold press" type="button" id="celeOk" style="min-width:180px">Seguir</button>
+<div id="cele" hidden role="dialog" aria-labelledby="celeH">
+  <div id="sparks"></div>
+  <h2 id="celeH">Día sumado</h2>
+  <div class="cele-n" id="celeN">3<small>de 4</small></div>
+  <div id="celeSegs" style="width:min(260px,70vw)"></div>
+  <p class="muted" id="celeTxt"></p>
+  <div id="celeMed"></div>
+  <div class="cele-acts"><button class="btn press" type="button" id="celeShare">Compartir al grupo</button><button class="btn gold press" type="button" id="celeOk">Seguir</button></div>
+</div>
+<div id="bienv" hidden role="dialog" aria-label="Bienvenida a FAM Club">
+  <button class="link" type="button" id="bvSaltar">Saltar</button>
+  <div class="bv-in"><div class="bv-art"></div><h2></h2><p class="muted"></p></div>
+  <div class="bv-dots"></div>
+  <button class="btn gold wide press" type="button" id="bvSig">Siguiente</button>
 </div>
 <div id="big" hidden><img id="bigImg" alt="Foto del entreno"></div>
 <div id="toast" hidden role="status"></div>
