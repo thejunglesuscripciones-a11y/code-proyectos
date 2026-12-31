@@ -13,22 +13,8 @@ const TIPOS = new Proxy({}, {get:(_, k) => F().TIPOS[k]});
 const DIA = 864e5;
 
 /* ---------- planes de carrera: 3 salidas por semana ---------- */
-function plan(id){
-  const P = {
-    "5k":{n:"Plan 5K", sem:6, d:"De cero a correr 5 km seguidos.", largos:[3,3.5,4,4,4.5,5], faciles:[2,2.5,2.5,3,3,2], inter:["6 x 1 min rápido, 1 min suave","6 x 1:30 rápido, 1:30 suave","5 x 2 min rápido, 1 min suave","4 x 3 min rápido, 1 min suave","3 x 4 min rápido, 1 min suave","15 min suave con 4 aceleraciones"]},
-    "10k":{n:"Plan 10K", sem:8, d:"Para quien ya corre 5 km y quiere llegar a 10.", largos:[5,6,6.5,7,8,8.5,9,10], faciles:[4,4,5,5,5,6,6,4], inter:["5 x 3 min a ritmo fuerte","20 min a ritmo cómodo-fuerte","6 x 3 min a ritmo fuerte","25 min a ritmo cómodo-fuerte","5 x 4 min a ritmo fuerte","30 min a ritmo cómodo-fuerte","6 x 4 min a ritmo fuerte","20 min suave con 4 aceleraciones"]},
-    "21k":{n:"Plan 21K", sem:12, d:"Media maratón. Ideal si ya corres 8 a 10 km.", largos:[8,9,10,11,12,13,14,15,16,18,12,21], faciles:[5,5,6,6,6,7,7,7,8,8,6,4], inter:["5 x 4 min fuerte","25 min tempo","6 x 4 min fuerte","30 min tempo","5 x 5 min fuerte","35 min tempo","6 x 5 min fuerte","40 min tempo","4 x 8 min fuerte","40 min tempo","25 min suave con aceleraciones","15 min muy suave"]}
-  }[id];
-  if(!P) return null;
-  P.id = id;
-  P.semanas = P.largos.map((l,i)=>[
-    {t:"Fácil", km:P.faciles[i], txt:`${P.faciles[i]} km a ritmo de conversación`},
-    {t:i===P.sem-1 ? "Suelto" : "Calidad", km:3, txt:P.inter[i]},
-    {t:i===P.sem-1 ? "Carrera" : "Largo", km:l, txt:i===P.sem-1 ? `La prueba: ${l} km` : `${l} km suave, sin apurarte`}
-  ]);
-  return P;
-}
-const PLANES = ["5k","10k","21k"];
+const plan = id => window.FAM_MEDALLAS.plan(id);
+const PLANES = ["5k","10k","15k","21k"];
 const clave = () => "famPlan_" + (F().myId || "x");
 const leerPlan = () => { try{ return JSON.parse(localStorage.getItem(clave()) || "null"); }catch(_){ return null; } };
 const guardarPlan = v => { try{ v ? localStorage.setItem(clave(), JSON.stringify(v)) : localStorage.removeItem(clave()); }catch(_){} };
@@ -285,7 +271,7 @@ document.addEventListener("click", async e=>{
   if(t.closest("#cpPausa")){ run.pausa = !run.pausa; $c("cpPausa").textContent = run.pausa ? "Seguir" : "Pausa"; return; }
   if(t.closest("#cpSalta")){ run.i++; if(run.i >= run.bl.length) return terminar(true); run.quedan = run.bl[run.i].s; pintaBloque(); return; }
   if(t.closest("#cpX")){ if(run && $c("cpReg").hidden && run.hecho > 60) return terminar(false); cerrarPlay(); return; }
-  if(t.closest("#cpReg")){ cerrarPlay(); setTimeout(()=>{ abrirReg(); const chip = document.querySelector('#tipoChips [data-tipo="casa"]'); chip && chip.click(); }, 250); return; }
+  if(t.closest("#cpReg")){ window.famMarcarGuiado && window.famMarcarGuiado(run?.rut?.id || "casa"); cerrarPlay(); setTimeout(()=>{ abrirReg(); const chip = document.querySelector('#tipoChips [data-tipo="casa"]'); chip && chip.click(); }, 250); return; }
 });
 document.addEventListener("submit", e=>{ if(e.target.id==="coForm"){ e.preventDefault(); const i = $c("coTxt"); const v = i.value; i.value = ""; enviar(v); } });
 burbuja();

@@ -1,4 +1,4 @@
-// POST /api/notify  { tipo: "entreno" | "vb" | "empujon", id }  ·  la app lo llama al registrar, dar visto bueno o empujar.
+// POST /api/notify  { tipo: "entreno" | "vb" | "empujon" | "descuento", id }  ·  la app lo llama al registrar, dar visto bueno o empujar.
 const { cliente, uidDe, enviar, valido, diasSemana, weekStart, NOMBRE } = require("./_lib");
 
 module.exports = async (req, res) => {
@@ -7,6 +7,19 @@ module.exports = async (req, res) => {
     const token = (req.headers.authorization || "").replace(/^Bearer /, "");
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
     const db = cliente(token);
+    if (body.tipo === "descuento") {
+      // Aviso al grupo: alguien ganó una medalla que baja su deuda. Solo lo manda el propio miembro.
+      const yo = uidDe(token);
+      const miembros = await db.list("miembros").catch(() => null);
+      if (!miembros) return res.status(401).json({ error: "Sesión no válida" });
+      const quien = miembros.find(m => m.id === body.mid);
+      if (!quien || quien.uid !== yo) return res.status(403).json({ error: "No autorizado" });
+      const monto = Math.min(50, Math.max(0, Number(body.monto) || 0)), med = String(body.medalla || "").slice(0, 40);
+      if (!monto || !med) return res.json({ enviados: 0 });
+      const subs = await db.list("subs");
+      const n = await enviar(subs.filter(s => s.uid !== yo), { title: "🏅 Medalla con descuento", body: `${quien.apodo} ganó ${med}: -US$ ${monto} en su deuda del pozo.`, tag: "desc-" + body.mid + "-" + med, url: "/#pozo" }, id => db.del("subs/" + id));
+      return res.json({ enviados: n });
+    }
     if (body.tipo === "empujon") {
       const p = await db.get("empujones/" + encodeURIComponent(body.id || "x")).catch(err => { if (err.status === 401 || err.status === 403) return "x"; throw err; });
       if (p === "x") return res.status(401).json({ error: "Sesión no válida" });

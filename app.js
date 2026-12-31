@@ -92,7 +92,7 @@ async function aDataURL(file){
     return c.toDataURL("image/jpeg", 0.72);
   } finally { URL.revokeObjectURL(url); }
 }
-let miembros=[], entrenos=[], estados={}, pedidos=[], empujones=[];
+let miembros=[], entrenos=[], estados={}, pedidos=[], empujones=[], empTodos=[];
 let cfg = {meta:4, multa:20, pozoNombre:"", pozoMonto:0, inicio:null};
 let vista = "semana", semanaVer = weekStart(Date.now()), fotoYo = null, fotoRel = null;
 
@@ -116,7 +116,9 @@ function cuentas(){
     const ini = num(m.deudaInicial)||0, iniPag = num(m.pagadoInicial)||0;
     let pend = Math.max(0, ini - iniPag), pag = iniPag; const lista = [];
     for(const ws of cerradas()){ const x = multaDe(m, ws); if(!x) continue; lista.push({ws, ...x}); if(x.estado==="pendiente") pend += x.monto; if(x.estado==="pagado") pag += x.monto; }
-    return {m, pend, pag, ini, lista};
+    const desc = descuentos(m); let saldo = 0;
+    pend -= desc.total; if(pend < 0){ saldo = -pend; pend = 0; }
+    return {m, pend, pag, ini, lista, desc, saldo};
   });
   return {porM, pend: porM.reduce((t,x)=>t+x.pend,0), pag: porM.reduce((t,x)=>t+x.pag,0)};
 }
@@ -135,39 +137,98 @@ const mismoMes = (ts, ref = new Date()) => { const d = new Date(ts); return d.ge
 const MED = () => window.FAM_MEDALLAS;
 // Sello de los títulos del mes: misma familia "club", figura propia
 function medallaSVG(fig, on){ return MED().svg({id:"t"+fig, n:"Título", fam:"club", fig, meta:1}, on?1:0, {uid:"t"}); }
-function statsMedallas(mid){
-  const es = entrenos.filter(e=>e.mid===mid && valido(e));
-  const semanas = [...new Set(es.map(e=>weekStart(e.ts)))];
+// Estadísticas de medallas hasta un momento (hasta): sirve para saber en qué mes se ganó cada una.
+const memoMed = new Map();
+function statsMedallas(mid, hasta = Infinity){
+  const corte = Math.min(hasta, Date.now());
+  const es = entrenos.filter(e=>e.mid===mid && valido(e) && e.ts < corte);
   const me = miembros.find(m=>m.id===mid);
-  const kmTipo = {}, nTipo = {};
-  es.forEach(e=>{ kmTipo[e.tipo] = (kmTipo[e.tipo]||0) + (num(e.km)||0); nTipo[e.tipo] = (nTipo[e.tipo]||0) + 1; });
-  const mesK = {}; es.forEach(e=>{ const d = new Date(e.ts), k = d.getFullYear()*12+d.getMonth(); mesK[k] = (mesK[k]||0) + kcalDe(e); });
-  const perfectas = cerradas().filter(w=>{ const ms = miembros.filter(m=>(m.unido||0) < w+WEEK); return ms.length && ms.some(m=>m.id===mid) && ms.every(m=>diasDe(m.id,w) >= cfg.meta || estadoDe(m.id,w)==="perdonado"); }).length;
+  const semanas = [...new Set(es.map(e=>weekStart(e.ts)))], dias = new Set(es.map(e=>dayKey(e.ts)));
+  const diasW = ws => new Set(es.filter(e=>weekStart(e.ts)===ws).map(e=>dayKey(e.ts))).size;
+  const kmTipo = {}, nTipo = {}, mesK = {}, mesD = {};
+  es.forEach(e=>{ kmTipo[e.tipo] = (kmTipo[e.tipo]||0) + (num(e.km)||0); nTipo[e.tipo] = (nTipo[e.tipo]||0) + 1;
+    const d = new Date(e.ts), k = d.getFullYear()*12+d.getMonth(); mesK[k] = (mesK[k]||0) + kcalDe(e); (mesD[k] = mesD[k] || new Set()).add(dayKey(e.ts)); });
+  const cerr = cerradas().filter(w=>w+WEEK <= corte);
+  // racha máxima hasta el corte
+  let n = 0, rmax = 0; for(const w of cerr){ n = diasDe(mid, w) >= cfg.meta ? n+1 : 0; rmax = Math.max(rmax, n); }
+  if(corte >= Date.now()) rmax = Math.max(rmax, racha(mid));
+  // meses con todas sus semanas (lunes en ese mes, ya terminadas) en 5 o 7 días
+  const mesesCon = min => { let c = 0; const porMes = {}; cerr.forEach(w=>{ const d = new Date(w), k = d.getFullYear()*12+d.getMonth(); (porMes[k] = porMes[k] || []).push(w); });
+    for(const k in porMes){ const ws = porMes[k]; if(ws.length >= 4 && ws.every(w=>diasW(w) >= min)) c++; } return c; };
+  const perf = cerr.map(w=>{ const ms = miembros.filter(m=>(m.unido||0) < w+WEEK); return ms.length > 1 && ms.some(m=>m.id===mid) && ms.every(m=>diasDe(m.id,w) >= cfg.meta || estadoDe(m.id,w)==="perdonado"); });
+  let ps = 0, psMax = 0; perf.forEach(p=>{ ps = p ? ps+1 : 0; psMax = Math.max(psMax, ps); });
+  const vueltas = me ? cerr.filter(w=>{ const x = multaDe(me, w); return x && x.monto > 0 && (w+WEEK < corte) && diasDe(mid, w+WEEK) >= cfg.meta && (w+2*WEEK <= corte || corte >= Date.now()); }).length : 0;
+  const empOk = me?.uid ? empTodos.filter(p=>p.de===me.uid && p.ws+WEEK <= corte && diasDe(p.mid, p.ws) >= cfg.meta).length : 0;
   return {
-    dias: new Set(es.map(e=>dayKey(e.ts))).size, racha: rachaMax(mid),
-    maxSem: Math.max(0, ...semanas.map(ws=>diasDe(mid, ws))),
+    dias: dias.size, racha: rmax, vueltas,
+    maxSem: Math.max(0, ...semanas.map(diasW)), maxMes: Math.max(0, ...Object.values(mesD).map(x=>x.size)),
+    mes5: mesesCon(5), mes7: mesesCon(7),
     madrugadas: new Set(es.filter(e=>new Date(e.ts).getHours()<7).map(e=>dayKey(e.ts))).size,
+    noches: new Set(es.filter(e=>new Date(e.ts).getHours()>=21).map(e=>dayKey(e.ts))).size,
+    runMax: Math.max(0, ...es.filter(e=>e.tipo==="correr").map(e=>num(e.km)||0)),
     km: es.reduce((t,e)=>t+(num(e.km)||0),0), kmTipo, nTipo,
     kcalSem: Math.max(0, ...semanas.map(ws=>es.filter(e=>weekStart(e.ts)===ws).reduce((t,e)=>t+kcalDe(e),0))),
-    kcalMes: Math.max(0, ...Object.values(mesK)),
+    kcalMes: Math.max(0, ...Object.values(mesK)), kcalTot: es.reduce((t,e)=>t+kcalDe(e),0),
     kpm: Math.max(0, ...es.filter(e=>num(e.min)>=20).map(e=>kcalDe(e)/num(e.min))),
     tipos: new Set(es.map(e=>e.tipo)).size,
-    vbDados: me?.uid ? entrenos.filter(e=>e.ok && e.ok[me.uid]).length : 0,
-    perfectas
+    vbDados: me?.uid ? entrenos.filter(e=>e.ok && e.ok[me.uid] && e.mid!==mid && e.ts < corte).length : 0,
+    empujonesOk: empOk, perfectas: perf.filter(Boolean).length, perfectasSeguidas: psMax,
+    casaGuiado: new Set(es.filter(e=>e.tipo==="casa" && e.guiado).map(e=>dayKey(e.ts))).size,
+    planes: planesHechos(mid, corte)
   };
 }
-function medallas(mid){
-  const s = statsMedallas(mid);
-  return MED().lista.map(d=>{ const v = d.v(s) || 0; return {d, v, on: v >= d.meta}; });
+// Un plan del coach se gana con el 80% de las salidas y la carrera final (con una semana de margen).
+function planesHechos(mid, corte){
+  const out = {}, M = MED(); if(!M.plan) return out;
+  const runs = entrenos.filter(e=>e.mid===mid && valido(e) && e.tipo==="correr" && e.ts < corte);
+  const grupos = new Map(); runs.filter(e=>e.plan && e.plan.id).forEach(e=>grupos.set(e.plan.id+"|"+e.plan.inicio, e.plan));
+  for(const pl of grupos.values()){
+    const P = M.plan(pl.id); if(!P || out[pl.id]) continue;
+    let hechas = 0;
+    for(let i=0; i<P.sem; i++){ const ws = pl.inicio + i*WEEK, km = runs.filter(e=>weekStart(e.ts)===ws).map(e=>num(e.km)||0).sort((x,y)=>y-x);
+      P.semanas[i].map(s=>s.km).sort((x,y)=>y-x).forEach(k=>{ const j = km.findIndex(r=>r >= k*0.9); if(j>=0){ hechas++; km.splice(j,1); } }); }
+    const final = P.largos[P.sem-1], finIni = pl.inicio + (P.sem-1)*WEEK, finFin = pl.inicio + (P.sem+1)*WEEK;
+    const carrera = runs.some(e=>e.ts >= finIni && e.ts < finFin && (num(e.km)||0) >= final*0.95);
+    if(carrera && hechas >= Math.ceil(P.sem*3*0.8)) out[pl.id] = true;
+  }
+  return out;
+}
+function medallas(mid, hasta = Infinity){
+  const key = `${mid}|${hasta}|${entrenos.length}|${empTodos.length}|${Object.keys(estados).length}|${miembros.length}|${cfg.meta}`;
+  if(memoMed.has(key)) return memoMed.get(key);
+  const s = statsMedallas(mid, hasta), L = MED().lista;
+  const base = L.filter(d=>d.fam!=="club" || !d.id.startsWith("col")).map(d=>{ const v = d.v(s) || 0; return {d, v, on: v >= d.meta}; });
+  s.medallas = base.filter(x=>x.on).length;
+  const cols = L.filter(d=>d.id.startsWith("col") && d.id!=="colall").map(d=>{ const v = d.v(s) || 0; return {d, v, on: v >= d.meta}; });
+  s.todas = base.every(x=>x.on) && cols.every(x=>x.on);
+  const all = L.map(d=>[...base, ...cols].find(x=>x.d===d) || {d, v: d.v(s)||0, on: (d.v(s)||0) >= d.meta});
+  if(memoMed.size > 400) memoMed.clear();
+  memoMed.set(key, all); return all;
+}
+// Descuentos por medallas: automáticos, 2 por mes (los de mayor monto); el resto queda en fila.
+function descuentos(m){
+  const out = {aplicados:[], fila:[], total:0};
+  const ini = new Date(inicioClub()), hoy = new Date();
+  let previas = new Set(), fila = [];
+  for(let y = ini.getFullYear(), mo = ini.getMonth(); y*12+mo <= hoy.getFullYear()*12+hoy.getMonth(); mo++ , (mo>11 && (mo=0, y++))){
+    const fin = new Date(y, mo+1, 1).getTime(), esHoy = y===hoy.getFullYear() && mo===hoy.getMonth();
+    const ganadas = medallas(m.id, esHoy ? Infinity : fin).filter(x=>x.on && x.d.d > 0);
+    ganadas.filter(x=>!previas.has(x.d.id)).forEach(x=>fila.push({id:x.d.id, n:x.d.n, d:x.d.d, mes:y*12+mo}));
+    previas = new Set(ganadas.map(x=>x.d.id));
+    if(cfg.descPausa) continue;
+    fila.sort((p,q)=>q.d-p.d);
+    fila.splice(0, 2).forEach(x=>{ out.aplicados.push({...x, aplicado:y*12+mo}); out.total += x.d; });
+  }
+  out.fila = fila; return out;
 }
 const fmtMed = (v, u) => { const r = Math.round(v*10)/10; return `${r>=1000 ? Math.round(r).toLocaleString("es-PE") : String(r).replace(".",",")} ${u}`; };
 function medallaHtml(x, mid){
-  return `<button type="button" class="medal ${x.on?"on":""}" data-med="${x.d.id}" data-mid="${mid}" aria-label="${esc(x.d.n)}${x.on?", ganada":""}">${MED().svg(x.d, x.v, {uid:mid})}<span>${esc(x.d.n)}</span></button>`;
+  return `<button type="button" class="medal ${x.on?"on":""}" data-med="${x.d.id}" data-mid="${mid}" aria-label="${esc(x.d.n)}${x.on?", ganada":""}${x.d.d?`, baja ${x.d.d} dólares`:""}">${x.d.d?`<i class="mtag">-${x.d.d}</i>`:""}${MED().svg(x.d, x.v, {uid:mid})}<span>${esc(x.d.n)}</span></button>`;
 }
 function medallaDetalle(x, quien){
   const pct = Math.min(100, x.v / x.d.meta * 100);
   return `<div class="mdet ${x.on?"on":""}">${MED().svg(x.d, x.v, {uid:"det"})}<div>
-    <b>${esc(x.d.n)}</b><p>${esc(x.d.como)}</p>
+    <b>${esc(x.d.n)}</b><p>${esc(x.d.como)}</p>${x.d.d ? `<span class="mdesc">Baja ${money(x.d.d)} de la deuda</span>` : ""}
     <div class="mbar"><i style="width:${pct}%"></i></div>
     <span class="note">${x.on ? `${esc(quien)} la ganó: lleva ${fmtMed(x.v, x.d.u)}.` : `Va en ${fmtMed(Math.min(x.v, x.d.meta), "")}de ${fmtMed(x.d.meta, x.d.u)}. Le ${x.d.meta - x.v === 1 ? "falta" : "faltan"} ${fmtMed(x.d.meta - x.v, x.d.u)}.`}</span>
   </div></div>`;
@@ -217,6 +278,7 @@ function render(){
   if(gate.modo || !session) { if(!session) $("view").innerHTML = ""; return; }
   document.querySelectorAll("nav.tabs [data-v]").forEach(b=>b.setAttribute("aria-selected", b.dataset.v===vista));
   if(vista!=="semana") fondo(0);
+  if(entrenosListos && yo()) clearTimeout(render.dt), render.dt = setTimeout(()=>avisarDescuentos(cuentas()), 1500);
   ({semana:vSemana, muro:vMuro, pozo:vPozo, ranking:vRanking, reglas:vReglas})[vista]();
   aplicarFx();
 }
@@ -334,8 +396,24 @@ function vMuro(){
     </article>`;
   }).join("")}</div>`;
 }
+function avisarDescuentos(c){
+  const me = yo(); if(!me) return; const mx = c.porM.find(x=>x.m.id===me.id); if(!mx) return;
+  const hoy = new Date(), mes = hoy.getFullYear()*12+hoy.getMonth();
+  mx.desc.aplicados.filter(d=>d.aplicado===mes).forEach(d=>{ const k = `famDesc_${me.id}_${d.id}`; let ya = true; try{ ya = !!localStorage.getItem(k); localStorage.setItem(k,"1"); }catch(_){}
+    if(!ya){ avisar({tipo:"descuento", mid:me.id, medalla:d.n, monto:d.d}); toast(`${d.n}: -${money(d.d)} en tu deuda.`); } });
+}
+function descHtml(c){
+  const me = yo(), mx = me && c.porM.find(x=>x.m.id===me.id), todos = c.porM.flatMap(x=>x.desc.aplicados.map(d=>({...d, quien:x.m.apodo}))).sort((p,q)=>q.aplicado-p.aplicado).slice(0, 8);
+  const mesTxt = k => new Date(Math.floor(k/12), k%12, 1).toLocaleDateString("es-PE",{month:"long", year:"numeric"});
+  return `<section class="sec"><h2>Descuentos por medallas</h2>
+    <p class="note">Algunas medallas bajan tu deuda: máximo 2 por mes, primero las de mayor monto; las demás quedan en fila para los meses siguientes.${cfg.descPausa?" <b style=\"color:var(--debt)\">El admin los pausó por ahora.</b>":""}</p>
+    ${mx ? `<div class="line"><div><b>Tú</b><p class="note">${mx.desc.aplicados.length} aplicados${mx.desc.fila.length?`, ${mx.desc.fila.length} en fila (${mx.desc.fila.map(f=>`${esc(f.n)} -${money(f.d)}`).join(", ")})`:""}${mx.saldo?`. Saldo a favor ${money(mx.saldo)}: cubre tus próximas multas.`:""}</p></div><div class="amt okc">-${money(mx.desc.total)}</div></div>` : ""}
+    ${todos.length ? todos.map(d=>`<div class="line"><div><b>${esc(d.quien)}</b><p class="note">${esc(d.n)}, ${mesTxt(d.aplicado)}</p></div><div class="amt okc">-${money(d.d)}</div></div>`).join("") : `<p class="muted">Todavía nadie ganó una medalla con descuento.</p>`}
+  </section>`;
+}
 function vPozo(){
-  const c = cuentas(), total = c.pag + c.pend, meta = num(cfg.pozoMonto) || 0;
+  const c = cuentas();
+  const total = c.pag + c.pend, meta = num(cfg.pozoMonto) || 0;
   const pct = meta ? Math.min(100, Math.round(total/meta*100)) : 0;
   $("view").innerHTML = `
     <section class="hero pot">
@@ -344,11 +422,12 @@ function vPozo(){
       <p class="muted">${money(c.pag)} pagado, <span style="color:var(--debt)">${money(c.pend)} por cobrar</span></p>
       ${meta ? `<div class="bar" role="img" aria-label="${pct}% de la meta"><i id="potBar" style="width:${pct}%;transform-origin:left"></i></div><p class="note">${pct}% de ${money(meta)} para ${esc(cfg.pozoNombre||"la meta común")}</p>` : `<p class="note">${isAdmin?"Ponle una meta al pozo en Ajustes, más abajo.":"El administrador todavía no definió la meta del pozo."}</p>`}
     </section>
+    ${descHtml(c)}
     <section class="sec">
       <h2>Quién debe</h2>
       ${c.porM.length ? c.porM.sort((a,b)=>b.pend-a.pend).map(x=>`<div class="line">
         <div><b>${esc(x.m.apodo)}</b>${x.m.uid?"":` <span class="note">sin cuenta</span>`}
-          <p class="note">${[x.ini?`Deuda anterior ${money(x.ini)}`:"", `${x.lista.filter(l=>l.estado==="pendiente"||l.estado==="pagado").length} multas en la app`, `pagó ${money(x.pag)}`].filter(Boolean).join(", ")}</p></div>
+          <p class="note">${[x.ini?`Deuda anterior ${money(x.ini)}`:"", `${x.lista.filter(l=>l.estado==="pendiente"||l.estado==="pagado").length} multas en la app`, `pagó ${money(x.pag)}`, x.desc.total?`medallas -${money(x.desc.total)}`:"", x.saldo?`saldo a favor ${money(x.saldo)}`:""].filter(Boolean).join(", ")}</p></div>
         <div class="amt ${x.pend?"debt":"okc"}">${money(x.pend)}</div>
         ${(isAdmin && (x.lista.some(l=>l.estado==="pendiente") || x.ini > (num(x.m.pagadoInicial)||0))) ? `<details class="sub"><summary class="link" style="list-style:none">Gestionar pagos</summary><div style="display:grid;gap:8px;padding-top:4px">
           ${x.lista.filter(l=>l.estado==="pendiente").map(l=>`<div class="row"><span class="note">${fmtWeek(l.ws)}: ${l.dias} de ${cfg.meta}</span><button class="btn sm" data-est="pagado" data-mid="${esc(x.m.id)}" data-ws="${l.ws}">Marcar pagado</button></div>`).join("")}
@@ -364,6 +443,7 @@ function vPozo(){
         <label class="f" for="cPozoN">Para qué es el pozo<input id="cPozoN" value="${esc(cfg.pozoNombre)}" placeholder="Viaje a la maratón"></label>
         <label class="f" for="cPozoM">Monto de la meta (US$)<input id="cPozoM" inputmode="numeric" value="${esc(cfg.pozoMonto||"")}"></label>
       </div>
+      <label class="row" for="cDescP" style="gap:10px;margin-top:6px"><input type="checkbox" id="cDescP"${cfg.descPausa?" checked":""} style="width:22px;height:22px"> Pausar descuentos por medallas</label>
       <button class="btn gold press" type="submit" style="margin-top:8px">Guardar ajustes</button>
     </form>
     <section class="sec">
@@ -486,6 +566,17 @@ function syncForm(){
   ["phYo","phRel"].forEach(id=>{ const ok = id==="phYo" ? fotoYo : fotoRel; if(ok) $(id).classList.remove("err"); });
 }
 $("regForm").addEventListener("input", syncForm);
+// marcas del coach: plan activo en salidas de correr, rutina guiada en entrenos en casa
+let guiadoCoach = null;
+function extraCoach(mid, tipo){
+  const x = {};
+  if(mid===yo()?.id){
+    if(tipo==="correr"){ try{ const p = JSON.parse(localStorage.getItem("famPlan_" + myId) || "null"); if(p && p.id) x.plan = {id:p.id, inicio:p.inicio}; }catch(_){} }
+    if(tipo==="casa" && guiadoCoach && Date.now() - guiadoCoach.ts < 3*3600e3) x.guiado = guiadoCoach.id;
+  }
+  return x;
+}
+window.famMarcarGuiado = id => { guiadoCoach = {id, ts:Date.now()}; };
 function abrirReg(){
   if(!(yo() || isAdmin)) return;
   $("paraBox").hidden = !isAdmin;
@@ -508,7 +599,7 @@ function celebrar(d, o = {}){
   $("celeN").innerHTML = `${d}<small>de ${cfg.meta}</small>`;
   $("celeSegs").innerHTML = segs(Math.min(d, cfg.meta), cfg.meta);
   $("celeTxt").textContent = o.cumplio ? "Ya no pones al pozo esta semana." : d >= cfg.meta ? "Semana ya cumplida. Suma para tus medallas." : `${cfg.meta-d===1?"Falta 1 día":`Faltan ${cfg.meta-d} días`} para cumplir la semana.`;
-  $("celeMed").innerHTML = nueva ? `<div class="cm-new">${MED().svg(nueva.d, nueva.v, {uid:"cele"})}<div><span>Medalla nueva</span><b>${esc(nueva.d.n)}</b><p>${esc(nueva.d.como)}</p></div></div>`
+  $("celeMed").innerHTML = nueva ? `<div class="cm-new">${MED().svg(nueva.d, nueva.v, {uid:"cele"})}<div><span>Medalla nueva</span><b>${esc(nueva.d.n)}</b><p>${esc(nueva.d.como)}</p>${nueva.d.d ? `<p class="mdesc">-${money(nueva.d.d)} en tu deuda (máx. 2 por mes)</p>` : ""}</div></div>`
     : o.proxima ? `<div class="cm-next"><span>Próxima medalla</span><b>${esc(o.proxima.d.n)}</b><div class="mbar"><i style="width:${Math.min(100, o.proxima.v/o.proxima.d.meta*100)}%"></i></div><p class="note">${fmtMed(Math.min(o.proxima.v, o.proxima.d.meta), "")}de ${fmtMed(o.proxima.d.meta, o.proxima.d.u)}</p></div>` : "";
   celeTxtShare = `FAM Club: ${me?.apodo || ""} sumó un día. Va ${d} de ${cfg.meta} esta semana${r?`, racha de ${r} ${r===1?"semana":"semanas"}`:""}.${nueva?` Ganó la medalla ${nueva.d.n}.`:""}`;
   c.hidden = false;
@@ -549,7 +640,7 @@ $("regForm").addEventListener("submit", async e=>{
   try{
     const subir = async blob => { const d = await aDataURL(blob); const ref = fs.collection("fotos").doc(); await ref.set({d, uid:myId}); fotoCache[ref.id] = d; return ref.id; };
     const [a, b] = [await subir(fotoYo), await subir(fotoRel)];
-    const d = {mid, tipo:$("tipoR").value, min:num($("minR").value), km:num($("kmR").value), kcal:num($("kcalR").value), nota:$("notaR").value.trim(), foto:a, fotoReloj:b, ok:{}, anulado:false, por:myId, ts:Date.now(),
+    const d = {mid, tipo:$("tipoR").value, min:num($("minR").value), km:num($("kmR").value), kcal:num($("kcalR").value), nota:$("notaR").value.trim(), foto:a, fotoReloj:b, ok:{}, anulado:false, por:myId, ts:Date.now(), ...extraCoach(mid, $("tipoR").value),
       ia: iaRes ? {min:iaRes.min, km:iaRes.km, kcal:iaRes.kcal, tipo:iaRes.tipo, esReloj:iaRes.esReloj, confianza:iaRes.confianza, modelo:iaRes.modelo, editado:iaEditado} : null};
     const ws = weekStart(Date.now()), antes = diasDe(mid, ws);
     const ganadas0 = new Set(medallas(mid).filter(x=>x.on).map(x=>x.d.id));
@@ -674,7 +765,7 @@ $("view").addEventListener("submit", async e=>{
   const chk = r => { if(r && r.error) throw r.error; return r; };
   try{
     const M = fs.collection("miembros");
-    if(f.id==="cfgForm") await fs.collection("config").doc("club").update({meta:Number($("cMeta").value), multa:num($("cMulta").value)||20, pozoNombre:$("cPozoN").value.trim(), pozoMonto:num($("cPozoM").value)||0, inicio: inicioClub()});
+    if(f.id==="cfgForm") await fs.collection("config").doc("club").update({meta:Number($("cMeta").value), multa:num($("cMulta").value)||20, pozoNombre:$("cPozoN").value.trim(), pozoMonto:num($("cPozoM").value)||0, inicio: inicioClub(), descPausa: $("cDescP").checked});
     if(f.id==="addMem"){ const n = $("newName").value.trim(); if(!n) return; const email = $("newEmail").value.trim().toLowerCase(); await M.add({apodo:n, email, deudaInicial:num($("newDebt").value)||0, pagadoInicial:0, uid:null, unido:Date.now()}); await guardarPermitidos([...miembros, {email}]); }
     if(f.dataset.mem){ const m = miembros.find(x=>x.id===f.dataset.mem); const email = f.email.value.trim().toLowerCase(); await M.doc(m.id).update({apodo:f.apodo.value.trim()||m.apodo, email, deudaInicial:num(f.deuda.value)||0}); await guardarPermitidos(miembros.map(x => x.id===m.id ? {...x, email} : x)); }
     if(f.dataset.abono){ const m = miembros.find(x=>x.id===f.dataset.abono), v = num(f.v.value); if(!v) return; await M.doc(m.id).update({pagadoInicial:(num(m.pagadoInicial)||0)+v}); }
@@ -715,7 +806,7 @@ function escuchar(){
   on(fs.collection("entrenos").orderBy("ts","desc").limit(2000), s => { entrenos = s.docs.map(d=>({id:d.id, ...d.data()})); entrenosListos = true; });
   on(fs.collection("estados"), s => { estados = {}; s.docs.forEach(d => estados[d.id] = {id:d.id, ...d.data()}); });
   on(fs.collection("pedidos"), s => pedidos = s.docs.map(d=>({id:d.id, ...d.data()})));
-  on(fs.collection("empujones").where("ws","==",weekStart(Date.now())), s => empujones = s.docs.map(d=>({id:d.id, ...d.data()})));
+  on(fs.collection("empujones"), s => { empTodos = s.docs.map(d=>({id:d.id, ...d.data()})); empujones = empTodos.filter(x=>x.ws===weekStart(Date.now())); });
   subsFS.push(fs.collection("config").doc("club").onSnapshot(d => {
     const x = d.exists ? d.data() : {};
     cfg = {meta:x.meta||4, multa:Number(x.multa)||20, pozoNombre:x.pozoNombre||"", pozoMonto:Number(x.pozoMonto)||0, inicio:x.inicio||null, adminId:x.adminUid||null, existe:d.exists};

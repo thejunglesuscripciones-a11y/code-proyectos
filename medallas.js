@@ -40,30 +40,81 @@
     club: (cx, cy, r) => { const p = [...Array(20)].map((_, i) => { const a = Math.PI/10*i - Math.PI/2, rr = i % 2 ? r*.86 : r; return `${(cx+rr*Math.cos(a)).toFixed(1)},${(cy+rr*Math.sin(a)).toFixed(1)}`; }); return `<polygon points="${p.join(" ")}"/>`; }
   };
   // Definiciones. valor(s) lee las estadísticas del miembro (s) que arma la app.
+  // Lista completa (aprobada el 31 dic 2026). d = descuento en US$ sobre la deuda del pozo.
+  // fam = forma y esmalte (constancia círculo, racha escudo, distancia hexágono, calorias rombo, club estrella).
+  const L = (id, tier, fam, fig, n, como, meta, u, v, d = 0, num) => ({id, tier, fam, fig, n, como, meta, u, v, d, num});
   const lista = [
-    {id:"primer", tier:"bronce", fam:"constancia", fig:"pie", n:"Primer paso", como:"Tu primer entreno válido en el club.", meta:1, u:"entreno", v:s=>s.dias},
-    {id:"e10", tier:"bronce", fam:"constancia", fig:"pesa", n:"Diez", como:"10 entrenos válidos.", meta:10, u:"entrenos", v:s=>s.dias, num:"10"},
-    {id:"e50", tier:"oro", fam:"constancia", fig:"pesas", n:"Cincuenta", como:"50 entrenos válidos.", meta:50, u:"entrenos", v:s=>s.dias, num:"50"},
-    {id:"e100", tier:"oro", fam:"constancia", fig:"copa", n:"Centenario", como:"100 entrenos válidos.", meta:100, u:"entrenos", v:s=>s.dias, num:"100"},
-    {id:"r4", tier:"bronce", fam:"racha", fig:"llama", n:"En llamas", como:"4 semanas seguidas cumpliendo la meta.", meta:4, u:"semanas", v:s=>s.racha, num:"4"},
-    {id:"r8", tier:"plata", fam:"racha", fig:"llama", n:"Dos meses", como:"8 semanas seguidas cumpliendo la meta.", meta:8, u:"semanas", v:s=>s.racha, num:"8"},
-    {id:"r12", tier:"oro", fam:"racha", fig:"llamas", n:"Imparable", como:"12 semanas seguidas cumpliendo la meta.", meta:12, u:"semanas", v:s=>s.racha, num:"12"},
-    {id:"r26", tier:"oro", fam:"racha", fig:"llamas", n:"Medio año", como:"26 semanas seguidas cumpliendo la meta.", meta:26, u:"semanas", v:s=>s.racha, num:"26"},
-    {id:"r52", tier:"leyenda", fam:"racha", fig:"llamas", n:"Un año entero", como:"52 semanas seguidas cumpliendo la meta.", meta:52, u:"semanas", v:s=>s.racha, num:"52"},
-    {id:"s6", tier:"plata", fam:"racha", fig:"calendario", n:"Semana de 6", como:"6 días entrenados en una misma semana.", meta:6, u:"días", v:s=>s.maxSem},
-    {id:"am", tier:"bronce", fam:"racha", fig:"amanecer", n:"Madrugador", como:"5 entrenos registrados antes de las 7 a. m.", meta:5, u:"entrenos", v:s=>s.madrugadas},
-    {id:"km100", tier:"plata", fam:"distancia", fig:"ruta", n:"100 kilómetros", como:"100 km sumando todas tus actividades.", meta:100, u:"km", v:s=>s.km},
-    {id:"run50", tier:"plata", fam:"distancia", fig:"corredor", n:"Corredor", como:"50 km corriendo.", meta:50, u:"km", v:s=>s.kmTipo.correr||0},
-    {id:"walk30", tier:"bronce", fam:"distancia", fig:"caminante", n:"Caminante", como:"30 km entre caminatas.", meta:30, u:"km", v:s=>s.kmTipo.caminata||0},
-    {id:"trek", tier:"plata", fam:"distancia", fig:"montana", n:"Montañero", como:"5 trekkings registrados.", meta:5, u:"trekkings", v:s=>s.nTipo.trekking||0},
-    {id:"swim", tier:"oro", fam:"distancia", fig:"nadador", n:"Nadador", como:"10 km nadando.", meta:10, u:"km", v:s=>s.kmTipo.nadar||0},
-    {id:"bike", tier:"oro", fam:"distancia", fig:"bici", n:"Ciclista", como:"200 km en bicicleta.", meta:200, u:"km", v:s=>s.kmTipo.bici||0},
-    {id:"horno", tier:"bronce", fam:"calorias", fig:"llama", n:"Horno", como:"1.000 kcal en una sola semana.", meta:1000, u:"kcal", v:s=>s.kcalSem},
-    {id:"volcan", tier:"plata", fam:"calorias", fig:"volcan", n:"Volcán", como:"5.000 kcal en un mismo mes.", meta:5000, u:"kcal", v:s=>s.kcalMes},
-    {id:"turbo", tier:"bronce", fam:"calorias", fig:"rayo", n:"Turbo", como:"Un entreno de 20 min o más quemando 10 kcal por minuto.", meta:10, u:"kcal/min", v:s=>s.kpm},
-    {id:"mix", tier:"bronce", fam:"club", fig:"brujula", n:"Todoterreno", como:"Entrenar 4 actividades distintas.", meta:4, u:"actividades", v:s=>s.tipos},
-    {id:"vb", tier:"bronce", fam:"club", fig:"megafono", n:"Hinchada", como:"Dar 30 vistos buenos a los demás.", meta:30, u:"vistos buenos", v:s=>s.vbDados},
-    {id:"perfecta", tier:"plata", fam:"club", fig:"club", n:"Semana perfecta", como:"Estar en una semana en que todo el club cumplió.", meta:1, u:"semana", v:s=>s.perfectas}
+    // Constancia
+    L("primer","bronce","constancia","pie","Primer paso","Tu primer entreno válido.",1,"entreno",s=>s.dias),
+    L("e10","bronce","constancia","pesa","Diez","10 entrenos válidos.",10,"entrenos",s=>s.dias,0,"10"),
+    L("e25","plata","constancia","pesa","Veinticinco","25 entrenos válidos.",25,"entrenos",s=>s.dias,5,"25"),
+    L("e50","oro","constancia","pesas","Cincuenta","50 entrenos válidos.",50,"entrenos",s=>s.dias,10,"50"),
+    L("e100","leyenda","constancia","copa","Centenario","100 entrenos válidos.",100,"entrenos",s=>s.dias,30,"100"),
+    L("e200","leyenda","constancia","copa","Doscientos","200 entrenos válidos.",200,"entrenos",s=>s.dias,50,"200"),
+    // Rachas
+    L("r4","bronce","racha","llama","En llamas","4 semanas seguidas cumpliendo la meta.",4,"semanas",s=>s.racha,0,"4"),
+    L("r8","plata","racha","llama","Dos meses","8 semanas seguidas cumpliendo la meta.",8,"semanas",s=>s.racha,5,"8"),
+    L("r12","oro","racha","llamas","Imparable","12 semanas seguidas cumpliendo la meta.",12,"semanas",s=>s.racha,10,"12"),
+    L("r26","leyenda","racha","llamas","Medio año","26 semanas seguidas cumpliendo la meta.",26,"semanas",s=>s.racha,40,"26"),
+    L("r52","leyenda","racha","llamas","Un año entero","52 semanas seguidas cumpliendo la meta.",52,"semanas",s=>s.racha,50,"52"),
+    L("vuelta","bronce","racha","vuelta","De vuelta","Cumplir la semana justo después de una multa.",1,"vez",s=>s.vueltas),
+    // Semana y mes
+    L("s5","bronce","racha","calendario","Semana de 5","5 días entrenados en una semana.",5,"días",s=>s.maxSem),
+    L("s6","plata","racha","calendario","Semana de 6","6 días entrenados en una semana.",6,"días",s=>s.maxSem),
+    L("mes5","plata","racha","calendario","Mes de cinco","5 entrenos en cada semana de un mes.",1,"mes",s=>s.mes5,5),
+    L("mes7","leyenda","racha","calendario","Mes sin descanso","Los 7 días de cada semana de un mes.",1,"mes",s=>s.mes7,20),
+    L("mes24","oro","racha","llama","Mes de fuego","24 entrenos en un mismo mes.",24,"entrenos",s=>s.maxMes,10),
+    L("am5","bronce","racha","amanecer","Madrugador","5 entrenos antes de las 7 a. m.",5,"entrenos",s=>s.madrugadas),
+    L("am20","oro","racha","amanecer","Gallo","20 entrenos antes de las 7 a. m.",20,"entrenos",s=>s.madrugadas,10),
+    L("pm10","bronce","racha","luna","Nocturno","10 entrenos después de las 9 p. m.",10,"entrenos",s=>s.noches),
+    // Correr
+    L("k5","bronce","distancia","corredor","Primer 5K","Correr 5 km en una salida.",5,"km",s=>s.runMax,0,"5K"),
+    L("k10","oro","distancia","corredor","10K","Correr 10 km en una salida.",10,"km",s=>s.runMax,10,"10K"),
+    L("k15","oro","distancia","corredor","15K","Correr 15 km en una salida.",15,"km",s=>s.runMax,15,"15K"),
+    L("k21","leyenda","distancia","corredor","Media maratón","Correr 21 km en una salida.",21,"km",s=>s.runMax,40,"21K"),
+    L("k42","leyenda","distancia","corredor","Maratón","Correr 42 km en una salida.",42,"km",s=>s.runMax,50,"42K"),
+    L("run50","plata","distancia","corredor","Corredor","50 km corriendo, sumados.",50,"km",s=>s.kmTipo.correr||0,5),
+    L("run100","oro","distancia","corredor","Fondista","100 km corriendo, sumados.",100,"km",s=>s.kmTipo.correr||0,15),
+    L("run250","leyenda","distancia","corredor","Gran fondo","250 km corriendo, sumados.",250,"km",s=>s.kmTipo.correr||0,30),
+    L("run400","leyenda","distancia","corredor","Maratonista","400 km corriendo, sumados.",400,"km",s=>s.kmTipo.correr||0,40),
+    // Otras distancias
+    L("km100","plata","distancia","ruta","100 kilómetros","100 km sumando todas las actividades.",100,"km",s=>s.km,5),
+    L("km250","oro","distancia","ruta","250 kilómetros","250 km sumando todas las actividades.",250,"km",s=>s.km,10),
+    L("km500","leyenda","distancia","ruta","500 kilómetros","500 km sumando todas las actividades.",500,"km",s=>s.km,20),
+    L("walk30","bronce","distancia","caminante","Caminante","30 km caminando.",30,"km",s=>s.kmTipo.caminata||0),
+    L("walk100","plata","distancia","caminante","Peregrino","100 km caminando.",100,"km",s=>s.kmTipo.caminata||0,5),
+    L("trek10","plata","distancia","montana","Montañero","10 trekkings.",10,"trekkings",s=>s.nTipo.trekking||0,5),
+    L("swim20","plata","distancia","nadador","Nadador","20 km nadando.",20,"km",s=>s.kmTipo.nadar||0,5),
+    L("swim50","oro","distancia","nadador","Pez","50 km nadando.",50,"km",s=>s.kmTipo.nadar||0,10),
+    L("bike200","oro","distancia","bici","Ciclista","200 km en bici.",200,"km",s=>s.kmTipo.bici||0,10),
+    // Calorías
+    L("horno","bronce","calorias","llama","Horno","1.000 kcal en una semana.",1000,"kcal",s=>s.kcalSem),
+    L("horno2","plata","calorias","llama","Caldera","2.000 kcal en una semana.",2000,"kcal",s=>s.kcalSem,5),
+    L("horno5","leyenda","calorias","llama","Alto horno","5.000 kcal en una semana.",5000,"kcal",s=>s.kcalSem,20),
+    L("volcan","plata","calorias","volcan","Volcán","5.000 kcal en un mes.",5000,"kcal",s=>s.kcalMes,5),
+    L("volcan2","oro","calorias","volcan","Erupción","10.000 kcal en un mes.",10000,"kcal",s=>s.kcalMes,10),
+    L("turbo","bronce","calorias","rayo","Turbo","Un entreno de 20 min o más a 10 kcal por minuto.",10,"kcal/min",s=>s.kpm),
+    L("kcal50","leyenda","calorias","volcan","Planta de energía","50.000 kcal sumadas.",50000,"kcal",s=>s.kcalTot,40),
+    // Club
+    L("mix4","bronce","club","brujula","Todoterreno","4 actividades distintas.",4,"actividades",s=>s.tipos),
+    L("mix6","plata","club","brujula","Multideporte","6 actividades distintas.",6,"actividades",s=>s.tipos,5),
+    L("vb30","bronce","club","megafono","Hinchada","30 vistos buenos dados.",30,"vistos buenos",s=>s.vbDados),
+    L("vb250","plata","club","megafono","Barra brava","250 vistos buenos dados.",250,"vistos buenos",s=>s.vbDados,5),
+    L("push15","oro","club","mano","Buen empujón","15 veces empujaste a alguien y esa semana cumplió.",15,"empujones",s=>s.empujonesOk,10),
+    L("clubp","plata","club","club","Semana perfecta","Todo el club cumplió una semana.",1,"semana",s=>s.perfectas),
+    L("club4","oro","club","club","Club de hierro","4 semanas seguidas en que todo el club cumplió.",4,"semanas",s=>s.perfectasSeguidas,10),
+    // Coach y casa
+    L("casa5","bronce","constancia","casa","En casa","5 entrenos en casa guiados por el coach.",5,"entrenos",s=>s.casaGuiado),
+    L("casa20","plata","constancia","casa","Gimnasio propio","20 entrenos en casa guiados por el coach.",20,"entrenos",s=>s.casaGuiado,5),
+    L("p5k","bronce","constancia","plan","Plan 5K","Terminar el plan de 5K del coach.",1,"plan",s=>s.planes["5k"]?1:0),
+    L("p10k","plata","constancia","plan","Plan 10K","Terminar el plan de 10K del coach.",1,"plan",s=>s.planes["10k"]?1:0,5),
+    L("p15k","oro","constancia","plan","Plan 15K","Terminar el plan de 15K del coach.",1,"plan",s=>s.planes["15k"]?1:0,10),
+    L("p21k","leyenda","constancia","plan","Plan 21K","Terminar el plan de media maratón del coach.",1,"plan",s=>s.planes["21k"]?1:0,20),
+    // Colección (cuentan las demás medallas)
+    L("col10","plata","club","coleccion","Coleccionista","Juntar 10 medallas.",10,"medallas",s=>s.medallas,5,"10"),
+    L("col25","oro","club","coleccion","Vitrina","Juntar 25 medallas.",25,"medallas",s=>s.medallas,10,"25"),
+    L("col40","oro","club","coleccion","Museo","Juntar 40 medallas.",40,"medallas",s=>s.medallas,20,"40"),
+    L("colall","leyenda","club","corona","Salón de la fama","Todas las demás medallas.",1,"",s=>s.todas?1:0,40)
   ];
   const TIER = {
     bronce:["#E7B48A","#A9713F","#6B4424","#2A1608"],
@@ -128,5 +179,22 @@
   }
   const fmt = (v, u) => `${Math.round((v||0)*10)/10 >= 1000 ? Math.round(v).toLocaleString("es-PE") : Math.round((v||0)*10)/10} ${u}`;
   const progreso = (def, v) => v >= def.meta ? "Ganada" : `${fmt(Math.min(v, def.meta), "")}/ ${fmt(def.meta, def.u)}`.replace(" / ", " de ").replace("/ ", "de ");
-  window.FAM_MEDALLAS = { lista, svg, F, progreso };
+  // Planes de carrera del coach (3 salidas por semana). Se comparten con app.js para las medallas.
+  function plan(id){
+    const P = {
+      "5k":{n:"Plan 5K", sem:6, d:"De cero a correr 5 km seguidos.", largos:[3,3.5,4,4,4.5,5], faciles:[2,2.5,2.5,3,3,2], inter:["6 x 1 min rápido, 1 min suave","6 x 1:30 rápido, 1:30 suave","5 x 2 min rápido, 1 min suave","4 x 3 min rápido, 1 min suave","3 x 4 min rápido, 1 min suave","15 min suave con 4 aceleraciones"]},
+      "10k":{n:"Plan 10K", sem:8, d:"Para quien ya corre 5 km y quiere llegar a 10.", largos:[5,6,6.5,7,8,8.5,9,10], faciles:[4,4,5,5,5,6,6,4], inter:["5 x 3 min a ritmo fuerte","20 min a ritmo cómodo-fuerte","6 x 3 min a ritmo fuerte","25 min a ritmo cómodo-fuerte","5 x 4 min a ritmo fuerte","30 min a ritmo cómodo-fuerte","6 x 4 min a ritmo fuerte","20 min suave con 4 aceleraciones"]},
+      "15k":{n:"Plan 15K", sem:10, d:"El paso intermedio entre 10K y la media maratón.", largos:[7,8,9,10,11,12,13,14,10,15], faciles:[5,5,6,6,6,7,7,7,5,4], inter:["5 x 3 min fuerte","20 min tempo","6 x 3 min fuerte","25 min tempo","5 x 4 min fuerte","30 min tempo","6 x 4 min fuerte","35 min tempo","20 min suave con aceleraciones","15 min muy suave"]},
+      "21k":{n:"Plan 21K", sem:12, d:"Media maratón. Ideal si ya corres 8 a 10 km.", largos:[8,9,10,11,12,13,14,15,16,18,12,21], faciles:[5,5,6,6,6,7,7,7,8,8,6,4], inter:["5 x 4 min fuerte","25 min tempo","6 x 4 min fuerte","30 min tempo","5 x 5 min fuerte","35 min tempo","6 x 5 min fuerte","40 min tempo","4 x 8 min fuerte","40 min tempo","25 min suave con aceleraciones","15 min muy suave"]}
+    }[id];
+    if(!P) return null;
+    P.id = id;
+    P.semanas = P.largos.map((l,i)=>[
+      {t:"Fácil", km:P.faciles[i], txt:`${P.faciles[i]} km a ritmo de conversación`},
+      {t:i===P.sem-1 ? "Suelto" : "Calidad", km:3, txt:P.inter[i]},
+      {t:i===P.sem-1 ? "Carrera" : "Largo", km:l, txt:i===P.sem-1 ? `La prueba: ${l} km` : `${l} km suave, sin apurarte`}
+    ]);
+    return P;
+  }
+  window.FAM_MEDALLAS = { lista, svg, F, progreso, plan };
 })();
