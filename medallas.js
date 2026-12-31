@@ -71,25 +71,59 @@
     oro:["#F1D894","#C9A24E","#8E6F2E","#1A1406"],
     leyenda:["#3A3428","#1A1712","#C9A24E","#F1D894"]
   };
+  // Esmalte por familia: el color del fondo dice de qué trata la medalla.
+  const ESMALTE = {constancia:["#2B4F7E","#14253D"], racha:["#A3361F","#4A140B"], distancia:["#246B5E","#0E302A"], calorias:["#8E2A3E","#3D0F1A"], club:["#5A3F8C","#24183D"]};
+  // Medalla acuñada: canto de metal (nivel), bisel, campo de esmalte (familia), figura en relieve, cinta y número en banda.
   function svg(def, valor, o = {}){
     const on = valor >= def.meta, pct = Math.max(0, Math.min(1, (valor||0) / def.meta));
-    const id = "g" + def.id + (o.uid || ""), cx = 40, cy = 38, r = 27;
-    const forma = FORMA[def.fam](cx, cy, r), formaIn = FORMA[def.fam](cx, cy, r - 5);
-    const T = TIER[def.tier] || TIER.oro;
-    const tinta = on ? T[3] : "#8F887C";
-    const anillo = on ? "" : `<circle cx="${cx}" cy="${cy}" r="34" fill="none" stroke="#2A2620" stroke-width="3"/>${pct > 0 ? `<circle cx="${cx}" cy="${cy}" r="34" fill="none" stroke="#C9A24E" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="${(pct*100).toFixed(1)} 100" transform="rotate(-90 ${cx} ${cy})" class="m-prog"/>` : ""}`;
-    const cinta = on ? `<path d="M29 62 24 88l8-5 6 6 3-23M51 62l5 26-8-5-6 6-3-23" fill="${def.tier==="leyenda" ? "#C9A24E" : T[2]}"/><path d="M33 62l-3 20 4-2.5M47 62l3 20-4-2.5" stroke="#E6C77A" stroke-width="1" fill="none" opacity=".6"/>` : "";
-    const k = def.num ? 1.05 : 1.4;
-    const fig = `<g transform="translate(${cx-12*k} ${cy-12*k - (def.num ? 4 : 0)}) scale(${k})" fill="none" stroke="${tinta}" stroke-width="${def.num ? 1.9 : 1.6}" stroke-linecap="round" stroke-linejoin="round">${F[def.fig]}</g>`;
-    const num = def.num ? `<text x="${cx}" y="${cy+19}" text-anchor="middle" font-family="Oswald,Arial Narrow,sans-serif" font-weight="700" font-size="11" fill="${tinta}">${def.num}</text>` : "";
-    return `<svg viewBox="0 0 80 92" class="msvg ${on ? "gana" : "falta"}" role="img" aria-label="${def.n}${on ? ", ganada" : ""}">
-      <defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${T[0]}"/><stop offset=".45" stop-color="${T[1]}"/><stop offset="1" stop-color="${T[2]}"/></linearGradient>
-      <clipPath id="c${id}">${forma}</clipPath></defs>
-      ${anillo}${cinta}
-      <g fill="${on ? `url(#${id})` : "#1C1A17"}" stroke="${on ? (def.tier==="leyenda" ? "#C9A24E" : T[0]) : "#2A2620"}" stroke-width="${def.tier==="leyenda" ? 2.5 : 1.5}">${forma}</g>
-      <g fill="none" stroke="${on ? T[2] : "#2A2620"}" stroke-width="1" stroke-dasharray="2 2.5" opacity=".7">${formaIn}</g>
-      ${on ? `<g clip-path="url(#c${id})"><rect class="m-brillo" x="-30" y="0" width="16" height="80" fill="#fff" opacity=".35" transform="skewX(-20)"/></g>` : ""}
-      ${fig}${num}
+    const id = "m" + def.id + (o.uid || "") + Math.random().toString(36).slice(2,6), cx = 50, cy = 46, R = 35;
+    const tier = def.tier || "oro", T = TIER[tier] || TIER.oro, ley = tier === "leyenda";
+    const metal = ley ? ["#F6E3A8","#C9A24E","#7A5C22"] : [T[0], T[1], T[2]];
+    const esm = on ? (ley ? ["#26221A","#0B0A08"] : (ESMALTE[def.fam] || ESMALTE.club)) : ["#1A1816","#0F0E0D"];
+    const forma = k => FORMA[def.fam](cx, cy, R*k);
+    const g = (n, c) => `url(#${n}${id})`;
+    const gris = !on;
+    const M = gris ? ["#4A453E","#34302B","#24211D"] : metal;
+    const cintaC = on ? (ley ? "#C9A24E" : esm[0]) : "#2A2622";
+    const anillo = gris ? `<circle cx="${cx}" cy="${cy}" r="${R+8}" fill="none" stroke="#2A2620" stroke-width="3"/>${pct > 0 ? `<circle cx="${cx}" cy="${cy}" r="${R+8}" fill="none" stroke="#C9A24E" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="${(pct*100).toFixed(1)} 100" transform="rotate(-90 ${cx} ${cy})" class="m-prog"/>` : ""}` : "";
+    // cinta: dos colas con muesca, borde de metal y franja central
+    const cola = (x1, x2, x3) => `M${x1} 70 L${x2} 110 L${(x2+x3)/2} 104 L${x3} 110 L${x1 + (x3-x2)} 70Z`;
+    const cinta = `<g stroke="${M[2]}" stroke-width="1" stroke-linejoin="round"><path d="${cola(33,25,38)}" fill="${cintaC}"/><path d="${cola(54,62,75).replace(/L(\d+) 70Z/, "L67 70Z")}" fill="${cintaC}"/></g>
+      ${on ? `<path d="M37.5 72 31 106M62.5 72 69 106" stroke="${M[0]}" stroke-width="2" opacity=".55"/>` : ""}`;
+    // laureles para leyenda
+    const hoja = (x, y, rot) => `<ellipse cx="${x}" cy="${y}" rx="2.2" ry="5.2" transform="rotate(${rot} ${x} ${y})"/>`;
+    let laurel = "";
+    if(ley && on){ const hs = []; const r = R+5;
+      for(let i=0;i<8;i++){ const da = 118 + i*16, a = da*Math.PI/180; hs.push(hoja(cx + Math.cos(a)*r, cy + Math.sin(a)*r, da - 22)); const db = 62 - i*16, b = db*Math.PI/180; hs.push(hoja(cx + Math.cos(b)*r, cy + Math.sin(b)*r, db + 22)); }
+      const arco = (a1, a2) => { const p = d => [cx + Math.cos(d*Math.PI/180)*(r-1.5), cy + Math.sin(d*Math.PI/180)*(r-1.5)]; const [x1,y1] = p(a1), [x2,y2] = p(a2); return `M${x1.toFixed(1)} ${y1.toFixed(1)} A${r-1.5} ${r-1.5} 0 0 ${a2>a1?1:0} ${x2.toFixed(1)} ${y2.toFixed(1)}`; };
+      laurel = `<path d="${arco(110,240)} ${arco(70,-60)}" fill="none" stroke="#9C7A34" stroke-width="1.2"/><g fill="${g("mt")}" stroke="#7A5C22" stroke-width=".5">${hs.join("")}</g>`; }
+    // canto estriado en oro y leyenda (solo en círculos)
+    const estrias = on && (tier==="oro" || ley) && def.fam==="constancia" ? `<circle cx="${cx}" cy="${cy}" r="${R-1.2}" fill="none" stroke="${M[2]}" stroke-width="1.6" stroke-dasharray="1 2.2" opacity=".7"/>` : "";
+    const k = def.num ? 1.3 : 1.75, dy = def.num ? -7 : 0;
+    const icon = F[def.fig];
+    const fig = `<g transform="translate(${cx-12*k} ${cy-12*k+dy}) scale(${k})" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <g stroke="${gris ? "#0A0908" : "rgba(0,0,0,.55)"}" stroke-width="2.6" transform="translate(.45 .6)">${icon}</g>
+        <g stroke="${gris ? "#5E584F" : g("ic")}" stroke-width="2.3">${icon}</g>
+        ${on ? `<g stroke="rgba(255,255,255,.35)" stroke-width=".7" transform="translate(-.35 -.4)">${icon}</g>` : ""}
+      </g>`;
+    const banda = def.num ? `<g><path d="M24 ${cy+9} H76 L72 ${cy+17} L76 ${cy+25} H24 L28 ${cy+17}Z" fill="${g("mt")}" stroke="${M[2]}" stroke-width=".9"/>
+        <text x="${cx}" y="${cy+21.8}" text-anchor="middle" font-family="Oswald,Arial Narrow,sans-serif" font-weight="700" font-size="${def.num.length>3?11:13}" letter-spacing=".3" fill="${gris ? "#1A1816" : (ley ? "#1A1406" : T[3])}">${def.num}</text></g>` : "";
+    return `<svg viewBox="0 0 100 114" class="msvg ${on ? "gana" : "falta"} t-${tier}" role="img" aria-label="${def.n}${on ? ", ganada" : ""}">
+      <defs>
+        <linearGradient id="mt${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${M[0]}"/><stop offset=".5" stop-color="${M[1]}"/><stop offset="1" stop-color="${M[2]}"/></linearGradient>
+        <linearGradient id="mb${id}" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${M[0]}"/><stop offset=".55" stop-color="${M[1]}"/><stop offset="1" stop-color="${M[2]}"/></linearGradient>
+        <radialGradient id="es${id}" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="${esm[0]}"/><stop offset="1" stop-color="${esm[1]}"/></radialGradient>
+        <linearGradient id="ic${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${ley ? "#F6E3A8" : M[0]}"/><stop offset="1" stop-color="${ley ? "#C9A24E" : M[1]}"/></linearGradient>
+        <clipPath id="c${id}">${forma(1)}</clipPath>
+      </defs>
+      ${anillo}${cinta}${laurel}
+      <g fill="${g("mt")}">${forma(1)}</g>
+      <g fill="${g("mb")}">${forma(.9)}</g>
+      <g fill="${g("es")}" stroke="${gris ? "#0A0908" : "rgba(0,0,0,.45)"}" stroke-width="1">${forma(.8)}</g>
+      ${estrias}
+      ${on ? `<g fill="none" stroke="rgba(255,255,255,.12)" stroke-width="1.2">${forma(.74)}</g>` : ""}
+      ${fig}${banda}
+      ${on ? `<g clip-path="url(#c${id})"><rect class="m-brillo" x="-40" y="0" width="18" height="100" fill="#fff" opacity=".28" transform="skewX(-20)"/></g>` : ""}
     </svg>`;
   }
   const fmt = (v, u) => `${Math.round((v||0)*10)/10 >= 1000 ? Math.round(v).toLocaleString("es-PE") : Math.round((v||0)*10)/10} ${u}`;
