@@ -856,6 +856,9 @@ function splashListo(){
     mv(s,[{opacity:1},{opacity:0}],{duration:220, easing:"ease"}).finished.then(()=>{ s.remove(); bienvenida(); }); };
   splash.corte = salir; setTimeout(salir, espera);
 }
+/* API para coach.js (este archivo vive dentro de un bloque) */
+window.FAM_APP = { get entrenos(){ return entrenos; }, get cfg(){ return cfg; }, get myId(){ return myId; }, get session(){ return session; }, get gate(){ return gate; },
+  yo, diasDe, weekStart, dayKey, racha, valido, num, esc, mv, E, RM, abrirHoja, cerrarHoja, toast, abrirReg, TIPOS };
 /* ---------- arranque ---------- */
 (async ()=>{
   if(!window.firebase || !C.firebase){ splashListo(); setStatus("Falta la configuración de Firebase."); return; }

@@ -73,3 +73,16 @@ Logo: La pizarra (4 casillas, 3 doradas, 1 por llenar). Íconos en /icons, panta
 - Forma por familia: constancia = círculo, racha = escudo, distancia = hexágono, calorías = rombo, club = estrella.
 - Bloqueada: gris con anillo dorado que muestra el avance. Ganada: oro con cinta y un brillo que cruza al abrirla.
 - Al tocar una medalla se abre el detalle: por qué se gana, barra de avance y cuánto falta (o "la ganó: lleva X").
+
+## FAM Coach (coach.js)
+- Burbuja flotante dorada que se arrastra y se pega al borde; flota suave y deja una onda. Toca para abrir.
+- Pestañas: Hoy (consejo según tu semana), Planes (5K 6 sem, 10K 8 sem, 21K 12 sem; 3 salidas por semana que se marcan solas al registrar "Correr"), En casa (rutinas de 20/30/45 min, intensidad suave/medio/fuerte), Chat (Gemini con tus datos).
+- Entreno en casa: figura de palitos animada por poses (sin videos), anillo de tiempo, pitidos en los últimos 3 s, retos del coach a mitad de cada ejercicio, descanso en verde con el siguiente ejercicio en gris. Al terminar, "Registrar entreno" abre el registro con "En casa".
+- El plan elegido y el conteo de rutinas se guardan en el teléfono (localStorage).
+
+## Al abrir y al registrar
+- Saludo "Hola, Nombre · Vas X de 4" en el splash, una vez por sesión, se corta al tocar.
+- Fondo de la Semana: halo dorado arriba cuya intensidad sigue tus días (0 a 4).
+- Bienvenida de 3 pantallas la primera vez en cada teléfono.
+- Registro con barra de 3 pasos; pantalla "Día sumado" con número, semana, medalla nueva o próxima medalla y "Compartir al grupo".
+- Racha: llama que titila junto a tu número y barra al próximo hito (4, 8, 12, 26, 52 semanas).
