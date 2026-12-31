@@ -129,44 +129,46 @@ function racha(mid){
 }
 const kcalDe = e => num(e.kcal) || 0;
 const mismoMes = (ts, ref = new Date()) => { const d = new Date(ts); return d.getMonth()===ref.getMonth() && d.getFullYear()===ref.getFullYear(); };
-// Íconos de medallas (trazos SVG 24x24)
-const MICO = {
-  uno:'<path d="M12 7v10M9.5 9.5 12 7"/>', num:'', fuego:'<path d="M12 4c1 3 4 4.5 4 8a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 0-7z"/>',
-  cal:'<rect x="5" y="6" width="14" height="13" rx="2"/><path d="M5 10h14M9 4v3M15 4v3"/>', sol:'<circle cx="12" cy="13" r="3.5"/><path d="M12 5v2M5.5 13h-2M20.5 13h-2M7 8 5.8 6.8M17 8l1.2-1.2M4 18h16"/>',
-  ruta:'<path d="M8 20 10.5 4M16 20 13.5 4M12 7v1.5M12 11v1.5M12 15v1.5"/>', mix:'<path d="M4 7h4l8 10h4M4 17h4l2.5-3M16 7h4M14 10l2-3"/>',
-  vb:'<path d="m6 12.5 4 4 8-9"/>', horno:'<path d="M12 4c1 3 4 4.5 4 8a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 0-7z"/><path d="M7 20h10"/>',
-  volcan:'<path d="M3 20 9 9h6l6 11zM10 9l1-3M14 9l-1-3M12 6V3"/>', rayo:'<path d="M13 3 6 13h5l-1 8 7-10h-5z"/>', pie:'<path d="M9 4c2 0 3 2 3 5s-1 5-3 5-3-2-3-5 1-5 3-5zM15 11c1.7 0 2.5 1.5 2.5 3.5S16.7 18 15 18s-2.5-1.5-2.5-3.5S13.3 11 15 11z"/>',
-  monte:'<path d="M3 19 9 9l3 4 3-5 6 11z"/>', corona:'<path d="M4 17 5 8l4 4 3-6 3 6 4-4 1 9z"/>', pozo:'<ellipse cx="12" cy="8" rx="7" ry="2.5"/><path d="M5 8v8c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V8"/>'
-};
-function medallaSVG(ico, on, txt){
-  const g = on ? "#C9A24E" : "#2A2620", t = on ? "#1A1406" : "#8F887C";
-  return `<svg viewBox="0 0 64 72" class="msvg" aria-hidden="true">
-    <path d="M22 44 16 70l10-6 6 7 4-25M42 44l6 26-10-6-6 7" fill="${on?"#8E6F2E":"#1C1A17"}"/>
-    <circle cx="32" cy="30" r="24" fill="${g}"/><circle cx="32" cy="30" r="19" fill="none" stroke="${t}" stroke-opacity=".35" stroke-width="1.5" stroke-dasharray="2 3"/>
-    ${txt ? `<text x="32" y="36.5" text-anchor="middle" font-family="Oswald,Arial Narrow,sans-serif" font-weight="700" font-size="${txt.length>3?13:17}" fill="${t}">${txt}</text>`
-          : `<g transform="translate(17 15) scale(1.25)" fill="none" stroke="${t}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${MICO[ico]||""}</g>`}
-  </svg>`;
+// Medallas personalizadas: definiciones y dibujo en /medallas.js (FAM_MEDALLAS)
+const MED = () => window.FAM_MEDALLAS;
+// Sello de los títulos del mes: misma familia "club", figura propia
+function medallaSVG(fig, on){ return MED().svg({id:"t"+fig, n:"Título", fam:"club", fig, meta:1}, on?1:0, {uid:"t"}); }
+function statsMedallas(mid){
+  const es = entrenos.filter(e=>e.mid===mid && valido(e));
+  const semanas = [...new Set(es.map(e=>weekStart(e.ts)))];
+  const me = miembros.find(m=>m.id===mid);
+  const kmTipo = {}, nTipo = {};
+  es.forEach(e=>{ kmTipo[e.tipo] = (kmTipo[e.tipo]||0) + (num(e.km)||0); nTipo[e.tipo] = (nTipo[e.tipo]||0) + 1; });
+  const mesK = {}; es.forEach(e=>{ const d = new Date(e.ts), k = d.getFullYear()*12+d.getMonth(); mesK[k] = (mesK[k]||0) + kcalDe(e); });
+  const perfectas = cerradas().filter(w=>{ const ms = miembros.filter(m=>(m.unido||0) < w+WEEK); return ms.length && ms.some(m=>m.id===mid) && ms.every(m=>diasDe(m.id,w) >= cfg.meta || estadoDe(m.id,w)==="perdonado"); }).length;
+  return {
+    dias: new Set(es.map(e=>dayKey(e.ts))).size, racha: racha(mid),
+    maxSem: Math.max(0, ...semanas.map(ws=>diasDe(mid, ws))),
+    madrugadas: new Set(es.filter(e=>new Date(e.ts).getHours()<7).map(e=>dayKey(e.ts))).size,
+    km: es.reduce((t,e)=>t+(num(e.km)||0),0), kmTipo, nTipo,
+    kcalSem: Math.max(0, ...semanas.map(ws=>es.filter(e=>weekStart(e.ts)===ws).reduce((t,e)=>t+kcalDe(e),0))),
+    kcalMes: Math.max(0, ...Object.values(mesK)),
+    kpm: Math.max(0, ...es.filter(e=>num(e.min)>=20).map(e=>kcalDe(e)/num(e.min))),
+    tipos: new Set(es.map(e=>e.tipo)).size,
+    vbDados: me?.uid ? entrenos.filter(e=>e.ok && e.ok[me.uid]).length : 0,
+    perfectas
+  };
 }
 function medallas(mid){
-  const es = entrenos.filter(e=>e.mid===mid && valido(e)), dias = new Set(es.map(e=>dayKey(e.ts))).size, r = racha(mid);
-  const maxSem = Math.max(0, ...[...new Set(es.map(e=>weekStart(e.ts)))].map(ws=>diasDe(mid, ws)));
-  const me = miembros.find(m=>m.id===mid);
-  const vbDados = me?.uid ? entrenos.filter(e=>e.ok && e.ok[me.uid]).length : 0;
-  const km = es.reduce((t,e)=>t+(num(e.km)||0),0);
-  const tipos = new Set(es.map(e=>e.tipo)).size;
-  const kcalSem = Math.max(0, ...[...new Set(es.map(e=>weekStart(e.ts)))].map(ws=>es.filter(e=>weekStart(e.ts)===ws).reduce((t,e)=>t+kcalDe(e),0)));
-  const kcalMes = Math.max(0, ...[...new Set(es.map(e=>{ const d=new Date(e.ts); return d.getFullYear()*12+d.getMonth(); }))].map(k=>es.filter(e=>{ const d=new Date(e.ts); return d.getFullYear()*12+d.getMonth()===k; }).reduce((t,e)=>t+kcalDe(e),0)));
-  const turbo = es.some(e=>num(e.min)>=20 && kcalDe(e)/num(e.min) >= 10);
-  const kmCamina = es.filter(e=>e.tipo==="caminata"||e.tipo==="trekking").reduce((t,e)=>t+(num(e.km)||0),0);
-  return [
-    ["uno","Primer entreno", dias>=1, "1"], ["num","10 entrenos", dias>=10, "10"], ["num","50 entrenos", dias>=50, "50"], ["num","100 entrenos", dias>=100, "100"],
-    ["fuego","Racha de 4 semanas", r>=4, "4S"], ["fuego","Racha de 12 semanas", r>=12, "12S"],
-    ["cal","Semana de 6 días", maxSem>=6], ["sol","Madrugador: antes de las 7", es.some(e=>new Date(e.ts).getHours()<7)],
-    ["ruta","100 km acumulados", km>=100], ["mix","Todoterreno: 3 actividades", tipos>=3],
-    ["vb","Hinchada: 20 vistos buenos", vbDados>=20],
-    ["horno","Horno: 1.000 kcal en una semana", kcalSem>=1000], ["volcan","Volcán: 5.000 kcal en un mes", kcalMes>=5000],
-    ["rayo","Turbo: 10 kcal por minuto", turbo], ["pie","Caminante: 30 km caminando", kmCamina>=30]
-  ].map(([ico,n,on,txt])=>({ico,n,on,txt}));
+  const s = statsMedallas(mid);
+  return MED().lista.map(d=>{ const v = d.v(s) || 0; return {d, v, on: v >= d.meta}; });
+}
+const fmtMed = (v, u) => { const r = Math.round(v*10)/10; return `${r>=1000 ? Math.round(r).toLocaleString("es-PE") : String(r).replace(".",",")} ${u}`; };
+function medallaHtml(x, mid){
+  return `<button type="button" class="medal ${x.on?"on":""}" data-med="${x.d.id}" data-mid="${mid}" aria-label="${esc(x.d.n)}${x.on?", ganada":""}">${MED().svg(x.d, x.v, {uid:mid})}<span>${esc(x.d.n)}</span></button>`;
+}
+function medallaDetalle(x, quien){
+  const pct = Math.min(100, x.v / x.d.meta * 100);
+  return `<div class="mdet ${x.on?"on":""}">${MED().svg(x.d, x.v, {uid:"det"})}<div>
+    <b>${esc(x.d.n)}</b><p>${esc(x.d.como)}</p>
+    <div class="mbar"><i style="width:${pct}%"></i></div>
+    <span class="note">${x.on ? `${esc(quien)} la ganó: lleva ${fmtMed(x.v, x.d.u)}.` : `Va en ${fmtMed(Math.min(x.v, x.d.meta), "")}de ${fmtMed(x.d.meta, x.d.u)}. Le ${x.d.meta - x.v === 1 ? "falta" : "faltan"} ${fmtMed(x.d.meta - x.v, x.d.u)}.`}</span>
+  </div></div>`;
 }
 // Títulos del mes: quién lidera cada cosa (incluye uno en broma)
 function titulosMes(){
@@ -174,8 +176,8 @@ function titulosMes(){
   const por = (f) => miembros.map(m=>({m, v:f(m.id)})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v)[0];
   const sin = mid => { let n = 0, max = 0; cerradas().forEach(w => { if((miembros.find(x=>x.id===mid)?.unido||0) >= w+WEEK) return; const ok = diasDe(mid,w) >= cfg.meta || estadoDe(mid,w)==="perdonado"; n = ok ? 0 : n+1; max = Math.max(max,n); }); return max; };
   return [
-    ["horno","Más calorías del mes", por(mid=>es.filter(e=>e.mid===mid).reduce((t,e)=>t+kcalDe(e),0)), v=>`${Math.round(v).toLocaleString("es-PE")} kcal`],
-    ["pie","El más caminador", por(mid=>es.filter(e=>e.mid===mid && (e.tipo==="caminata"||e.tipo==="trekking")).reduce((t,e)=>t+(num(e.km)||0),0)), v=>`${Math.round(v*10)/10} km`],
+    ["llama","Más calorías del mes", por(mid=>es.filter(e=>e.mid===mid).reduce((t,e)=>t+kcalDe(e),0)), v=>`${Math.round(v).toLocaleString("es-PE")} kcal`],
+    ["caminante","El más caminador", por(mid=>es.filter(e=>e.mid===mid && (e.tipo==="caminata"||e.tipo==="trekking")).reduce((t,e)=>t+(num(e.km)||0),0)), v=>`${Math.round(v*10)/10} km`],
     ["rayo","Más intenso", por(mid=>Math.max(0,...es.filter(e=>e.mid===mid && num(e.min)>=20).map(e=>kcalDe(e)/num(e.min)))), v=>`${Math.round(v*10)/10} kcal por minuto`],
     ["corona","Racha más larga", por(mid=>racha(mid)), v=>`${v} ${v===1?"semana":"semanas"}`],
     ["pozo","Patrocinador del pozo", por(sin), v=>`${v} ${v===1?"semana":"semanas"} seguidas sin cumplir`]
@@ -223,7 +225,8 @@ function aplicarFx(){
   if(fx.vb && vista==="muro"){ const {id, on, de, a} = fx.vb, b = document.querySelector(`[data-vb="${id}"]`);
     if(b && (b.getAttribute("aria-pressed")==="true") === on){ delete fx.vb; if(on) mv(b.querySelector("path"),[{strokeDashoffset:1},{strokeDashoffset:0}],{duration:260}); rodar(b.querySelector(".num"), de||"", a||"", 240); } }
   if(vista==="pozo" && !fx.pozoVisto){ fx.pozoVisto = true; const n = $("potN"), b = $("potBar"); if(n) contar(n, Number(n.dataset.v)); if(b) mv(b,[{transform:"scaleX(0)"},{transform:"scaleX(1)"}],{duration:900}); }
-  if(vista==="ranking" && !fx.rankVisto){ fx.rankVisto = true; document.querySelectorAll(".rk .rb").forEach((r,i)=>mv(r,[{transform:"scaleX(0)"},{transform:"scaleX(1)"}],{duration:420, delay:i*50})); }
+  if(vista==="ranking" && !fx.rankVisto){ fx.rankVisto = true; document.querySelectorAll(".rk .rb").forEach((r,i)=>mv(r,[{transform:"scaleX(0)"},{transform:"scaleX(1)"}],{duration:420, delay:i*50}));
+    document.querySelectorAll(".mm[open] .medal").forEach((m,i)=>{ mv(m,[{opacity:0, transform:"scale(.96)"},{opacity:1, transform:"none"}],{duration:260, delay:Math.min(i,10)*30}); const p = m.querySelector(".m-prog"); if(p){ const d = p.getAttribute("stroke-dasharray"); mv(p,[{strokeDasharray:"0 100"},{strokeDasharray:d}],{duration:700, delay:200+Math.min(i,10)*30}); } }); }
 }
 const segs = (d, meta) => `<div class="segs ${d>=meta?"done":""}" aria-hidden="true">${Array.from({length:meta},(_,i)=>`<i class="${i<d?"on":""}"></i>`).join("")}</div>`;
 function vSemana(){
@@ -402,7 +405,8 @@ function vRanking(){
     <section class="sec">
       <h2>Medallas</h2>
       ${data.map(x=>{ const ms = medallas(x.m.id), k = ms.filter(v=>v.on).length; return `<details class="mm" ${x.m.id===yo()?.id?"open":""}><summary><b>${esc(x.m.apodo)}</b><span class="note">${k} de ${ms.length}, ${x.t} entrenos</span></summary>
-        <div class="medals">${ms.map(v=>`<span class="medal ${v.on?"on":""}">${medallaSVG(v.ico, v.on, v.txt)}<span>${esc(v.n)}</span></span>`).join("")}</div></details>`; }).join("") || `<p class="muted">Sin miembros todavía.</p>`}
+        <div class="medals">${ms.map(v=>medallaHtml(v, x.m.id)).join("")}</div><div class="mdbox" id="md_${x.m.id}"></div></details>`; }).join("") || `<p class="muted">Sin miembros todavía.</p>`}
+      <p class="note" style="margin-top:8px">Toca una medalla para ver por qué se gana y cuánto falta.</p>
     </section>`;
 }
 function vReglas(){
@@ -588,6 +592,16 @@ document.querySelector("nav.tabs").addEventListener("click", e=>{ const b=e.targ
 $("view").addEventListener("click", async e=>{
   const t = e.target;
   const bg = t.closest("[data-big]"); if(bg){ $("bigImg").src = imgUrl(bg.dataset.big); $("big").hidden = false; return; }
+  const md = t.closest("[data-med]");
+  if(md){ const box = $("md_"+md.dataset.mid), m = miembros.find(v=>v.id===md.dataset.mid), x = medallas(md.dataset.mid).find(v=>v.d.id===md.dataset.med);
+    const igual = box.dataset.k === md.dataset.med; box.dataset.k = igual ? "" : md.dataset.med;
+    md.parentElement.querySelectorAll(".medal").forEach(b=>b.classList.toggle("sel", !igual && b===md));
+    box.innerHTML = igual ? "" : medallaDetalle(x, m?.apodo || "");
+    if(!igual){ const d = box.firstElementChild; mv(d,[{opacity:0, transform:"translateY(6px)"},{opacity:1, transform:"none"}],{duration:220});
+      mv(d.querySelector(".mbar i"),[{transform:"scaleX(0)"},{transform:"scaleX(1)"}],{duration:600, delay:80});
+      box.scrollIntoView({block:"nearest", behavior: RM ? "auto" : "smooth"});
+      if(x.on){ mv(d.querySelector(".msvg"),[{transform:"scale(.9) rotate(-8deg)"},{transform:"scale(1) rotate(0)"}],{duration:420, easing:E.pop}); const br = d.querySelector(".m-brillo"); if(br) mv(br,[{transform:"skewX(-20deg) translateX(0)"},{transform:"skewX(-20deg) translateX(130px)"}],{duration:700, delay:150, easing:E.io}); } }
+    return; }
   if(t.closest("#verReglas")) return irA("reglas");
   if(t.closest("#volverSemana")) return irA("semana");
   if(t.closest("#muroReg")) return abrirReg();

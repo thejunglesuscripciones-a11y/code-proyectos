@@ -67,3 +67,9 @@ Tiempos: presionar 160 ms (scale .97) · pestañas 220 ms, entra 12 px por el la
 Entrada: pantalla fija del sistema (logo La pizarra centrado, 120 px) → mismo logo animado 1 vez por sesión (< 1 s, la 4.ª casilla se llena) → si tarda, casillas en ronda + "Conectando con el club" → contenido.
 No se anima: entrar a cada pantalla, listas largas, nada diario pasa de 300 ms. Movimiento reducido: solo fundidos.
 Logo: La pizarra (4 casillas, 3 doradas, 1 por llenar). Íconos en /icons, pantallas fijas en /icons/splash.
+
+## Medallas personalizadas (medallas.js)
+- 20 medallas, cada una con su figura (zapatillas, corredor, nadador, bici, montaña, llama, volcán, rayo, megáfono…).
+- Forma por familia: constancia = círculo, racha = escudo, distancia = hexágono, calorías = rombo, club = estrella.
+- Bloqueada: gris con anillo dorado que muestra el avance. Ganada: oro con cinta y un brillo que cruza al abrirla.
+- Al tocar una medalla se abre el detalle: por qué se gana, barra de avance y cuánto falta (o "la ganó: lleva X").
