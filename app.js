@@ -386,12 +386,18 @@ function vMuro(){
         <div class="act"><i class="dot" style="--c:${t.c}"></i><span>${esc(t.n)}</span>${dat?`<span class="muted">${dat}</span>`:""}</div>
         ${e.anulado ? `<p class="bad">Anulado por el administrador</p>` : f.length ? `<p class="bad">No cuenta: falta ${esc(f.join(", "))}</p>` : ""}
         ${e.nota ? `<p>${esc(e.nota)}</p>` : ""}
-        ${e.ia && e.ia.editado ? `<p class="note">Números corregidos a mano</p>` : e.ia && !e.ia.esReloj ? `<p class="note">La IA no reconoció un reloj en la foto</p>` : ""}
+        ${e.corregido ? `<p class="note">Datos corregidos por el administrador</p>` : e.ia && e.ia.editado ? `<p class="note">Números corregidos a mano</p>` : e.ia && !e.ia.esReloj ? `<p class="note">La IA no reconoció un reloj en la foto</p>` : ""}
         <div class="row">
           ${mio ? `<span class="note">${n} ${n===1?"visto bueno":"vistos buenos"}</span><button class="btn sm ghost" data-del="${esc(e.id)}" style="margin-left:auto">Borrar</button>` :
             myId ? `<button class="vb press" data-vb="${esc(e.id)}" aria-pressed="${di}" aria-label="${di?"Quitar visto bueno":"Dar visto bueno"}"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5"/></svg>Visto bueno<span class="num">${n||""}</span></button>` : ""}
           ${isAdmin && !mio ? `<span class="row" style="margin-left:auto;gap:4px"><button class="btn sm ghost" data-anular="${esc(e.id)}">${e.anulado?"Reactivar":"Anular"}</button><button class="btn sm ghost" data-del="${esc(e.id)}">Borrar</button></span>` : ""}
         </div>
+        ${isAdmin ? `<details class="corr"><summary class="link">Corregir datos</summary>
+          <form class="corrF" data-corr="${esc(e.id)}">
+            <label>Actividad<select name="tipo">${Object.entries(TIPOS).map(([k,v])=>`<option value="${k}"${k===e.tipo?" selected":""}>${esc(v.n)}</option>`).join("")}</select></label>
+            <div class="corrG"><label>Min<input name="min" inputmode="decimal" value="${esc(e.min??"")}"></label><label>Km<input name="km" inputmode="decimal" value="${esc(e.km??"")}"></label><label>Kcal<input name="kcal" inputmode="decimal" value="${esc(e.kcal??"")}"></label></div>
+            <button class="btn sm gold press" type="submit">Guardar corrección</button>
+          </form></details>` : ""}
       </div>
     </article>`;
   }).join("")}</div>`;
@@ -773,6 +779,13 @@ $("view").addEventListener("submit", async e=>{
   }catch(err){ console.error(err); setStatus("No se pudo guardar: " + (err.message||"")); }
 });
 
+document.addEventListener("submit", async e=>{
+  const f = e.target.closest && e.target.closest(".corrF"); if(!f || !isAdmin) return;
+  e.preventDefault(); const x = entrenos.find(v=>v.id===f.dataset.corr); if(!x) return;
+  const g = n => { const v = num(f.elements[n].value); return v === null ? null : v; };
+  try{ await fs.collection("entrenos").doc(x.id).update({tipo:f.elements.tipo.value, min:g("min"), km:g("km"), kcal:g("kcal"), ia:{...(x.ia||{}), editado:true}, corregido:{por:myId, ts:Date.now()}}); toast("Corrección guardada."); }
+  catch(err){ console.error(err); toast("No se pudo guardar la corrección."); }
+});
 /* ---------- bienvenida: solo la primera vez ---------- */
 const PASOS_BV = () => [
   {t:`${cfg.meta} entrenos por semana`, p:"Uno por día cuenta, de lunes a domingo. Cada lunes a las 00:00 se cierra la semana.", art:`<div class="bv-cells">${[1,1,0,1,1,0,0].map(x=>`<i class="${x?"on":""}"></i>`).join("")}</div>`},
