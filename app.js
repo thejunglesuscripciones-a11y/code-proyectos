@@ -920,6 +920,14 @@ $("instBtn").onclick = async () => { if(!promptInst) return; promptInst.prompt()
 $("instNo").onclick = () => { try{ sessionStorage.setItem("famInstNo","1"); }catch(_){} $("instalar").hidden = true; };
 mostrarInstalar();
 if("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(()=>{});
+// Si hay una versión nueva de la app, se recarga sola al volver a abrirla (el ícono instalado a veces guarda la vieja).
+const VERSION_APP = "2026-12-31-casa175";
+async function revisarVersion(){
+  try{ const r = await fetch("/version.json?t=" + Date.now(), {cache:"no-store"}); const j = await r.json();
+    if(j.v && j.v !== VERSION_APP && !document.querySelector(".sheet:not([hidden]), #casaPlay:not([hidden])")) location.reload(); }catch(_){}
+}
+document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") revisarVersion(); });
+setTimeout(revisarVersion, 4000);
 
 function arrancarSesion(u){
   session = u; myId = u?.uid || null; db = u ? fs : null; myEmail = (u?.email || "").toLowerCase();
