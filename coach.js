@@ -83,7 +83,7 @@ const EJ = {
 const RUTINAS = [
   {id:"express", n:"Express", min:20, d:"Cuerpo completo para un día apurado.", ej:["jacks","sentadilla","flexiones","escalador","zancada","plancha","burpee","abdominal"]},
   {id:"fuerza", n:"Fuerza en casa", min:30, d:"Piernas, pecho y core sin equipo.", ej:["rodillas","sentadilla","flexiones","zancada","puente","plancha","abdominal","sentadilla","flexiones","escalador"]},
-  {id:"completa", n:"Completa FAM", min:45, d:"Cuenta para el club si tu reloj marca 175 kcal.", ej:["jacks","rodillas","sentadilla","flexiones","zancada","escalador","puente","plancha","burpee","abdominal"]}
+  {id:"completa", n:"Completa FAM", min:45, d:"La más completa. Con cualquiera llegas a 175 kcal si le pones intensidad.", ej:["jacks","rodillas","sentadilla","flexiones","zancada","escalador","puente","plancha","burpee","abdominal"]}
 ];
 const INT = {suave:{n:"Suave", w:30, r:30}, medio:{n:"Medio", w:40, r:20}, fuerte:{n:"Fuerte", w:45, r:15}};
 const RETOS = ["¡Vamos, no pares!", "Mantén la forma, no la velocidad.", "Respira y sigue.", "Este es el que cuenta.", "Tú puedes, faltan pocos.", "Aprieta el abdomen.", "Más que ayer."];
@@ -159,7 +159,7 @@ function terminar(completa){
   if(completa){ try{ const k = "famCasa_" + (F().myId||"x"); localStorage.setItem(k, String((+localStorage.getItem(k)||0) + 1)); }catch(_){} }
   const el = $c("casaPlay"); el.classList.remove("rest");
   el.querySelector(".cp-n").textContent = completa ? "¡Rutina completa!" : "Rutina terminada";
-  el.querySelector(".cp-tip").textContent = completa ? `${rut.n}: ${rut.min} minutos. ${rut.min>=45 ? "Si tu reloj marca 175 kcal, cuenta para el club." : "Para que cuente en el club necesitas 45 min y 175 kcal: súmale otra rutina."}` : `Hiciste ${min} minutos de trabajo.`;
+  el.querySelector(".cp-tip").textContent = completa ? `${rut.n}: ${rut.min} minutos. Si tu reloj marca 175 kcal o más, cuenta para el club.` : `Hiciste ${min} minutos de trabajo.`;
   el.querySelector(".cp-reto").textContent = completa ? "Saca la foto del reloj ahora, antes de cerrar el entreno." : "";
   el.querySelector(".cp-t").textContent = "✓"; el.querySelector(".cp-ring").style.strokeDasharray = "100 100";
   el.querySelector(".cp-bar i").style.width = "100%";
@@ -205,8 +205,8 @@ let casaInt = "medio";
 function vCasa(){
   let n = 0; try{ n = +localStorage.getItem("famCasa_" + (F().myId||"x")) || 0; }catch(_){}
   return `<div class="co-int" role="group" aria-label="Intensidad">${Object.entries(INT).map(([k,v])=>`<button type="button" data-int="${k}" aria-pressed="${k===casaInt}">${v.n}<small>${v.w}s / ${v.r}s</small></button>`).join("")}</div>
-    ${RUTINAS.map(r=>`<div class="co-card co-rut"><div class="co-mini">${figuraSVG()}</div><div><span class="co-k">${r.min} min${r.min>=45?" · cuenta para el club":""}</span><b>${r.n}</b><p>${r.d}</p><button class="btn gold press" type="button" data-rut="${r.id}">Empezar</button></div></div>`).join("")}
-    <p class="note">Rutinas completas: ${n}. Para que cuente en el club: 45 minutos, 175 kcal y tus dos fotos.</p>`;
+    ${RUTINAS.map(r=>`<div class="co-card co-rut"><div class="co-mini">${figuraSVG()}</div><div><span class="co-k">${r.min} min</span><b>${r.n}</b><p>${r.d}</p><button class="btn gold press" type="button" data-rut="${r.id}">Empezar</button></div></div>`).join("")}
+    <p class="note">Rutinas completas: ${n}. Para que cuente en el club: 175 kcal en tu reloj y tus dos fotos, sin importar el tiempo.</p>`;
 }
 function vChat(){
   return `<div class="co-chat" id="coLog">${chat.length ? "" : `<div class="co-msg ia">Hola${yo()?`, ${esc(yo().apodo.split(" ")[0])}`:""}. Pregúntame lo que quieras de tu entrenamiento: qué hacer hoy, cómo llegar a la meta o cómo preparar tu carrera.</div>`}${chat.map(m=>`<div class="co-msg ${m.yo?"yo":"ia"}">${esc(m.t)}</div>`).join("")}</div>

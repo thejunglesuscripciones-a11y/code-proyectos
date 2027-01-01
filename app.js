@@ -47,7 +47,7 @@ const setStatus = t => $("status").textContent = t;
 /* ---------- requerimientos del club (guía FAM Club) ---------- */
 const TIPOS = {
   gimnasio:{n:"Gimnasio", c:"#B07CFF", ic:"GYM", req:{min:45}, det:"Cualquier rutina en el gimnasio."},
-  casa:{n:"En casa", c:"#D6AE5B", ic:"CASA", req:{min:45, kcal:175}, det:"Rutina en casa: 45 minutos y 175 kcal."},
+  casa:{n:"En casa", c:"#D6AE5B", ic:"CASA", req:{kcal:175}, det:"Rutina en casa: 175 kcal o más, sin importar el tiempo."},
   correr:{n:"Correr", c:"#5BD67A", ic:"RUN", req:{km:3}, det:"Aire libre o en cinta. El tiempo no importa."},
   caminata:{n:"Caminata", c:"#9BD65B", ic:"WALK", req:{km:3}, det:"Caminata de al menos 3 km."},
   trekking:{n:"Trekking", c:"#C98A5B", ic:"TREK", req:{km:3}, det:"Cerro o sendero, al menos 3 km."},
