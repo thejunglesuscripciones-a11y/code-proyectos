@@ -42,19 +42,42 @@ async function aBase64(blob) {
   return btoa(bin);
 }
 
+const nums = j => { const n = v => (typeof v === "number" && isFinite(v) && v >= 0 ? Math.round(v * 10) / 10 : null);
+  return { min: n(j.minutos), km: n(j.km), kcal: j.kcal == null ? null : Math.round(j.kcal), tipo: j.tipo || "desconocido", esReloj: !!j.esReloj, confianza: j.confianza || "baja", nota: j.nota || "" }; };
+async function leerCon(nombre, ms, partes) {
+  const model = getGenerativeModel(ai, { model: nombre, generationConfig: { responseMimeType: "application/json", responseSchema: esquema } });
+  const r = await conTiempo(model.generateContent(partes), ms);
+  return { ...nums(JSON.parse(r.response.text())), modelo: nombre };
+}
+// Dos números "coinciden" si difieren menos de 5 % (o 1 unidad en números chicos). null solo coincide con null.
+const igual = (a, b) => (a == null && b == null) || (a != null && b != null && Math.abs(a - b) <= Math.max(1, 0.05 * Math.max(a, b)));
+const coinciden = (a, b) => igual(a.min, b.min) && igual(a.km, b.km) && igual(a.kcal, b.kcal);
+const ARBITRO = (tipo, a, b) => `${PROMPT(tipo)}
+Dos lectores leyeron esta misma foto y no coinciden:
+- Lectura A: ${a.min ?? "null"} min, ${a.km ?? "null"} km, ${a.kcal ?? "null"} kcal.
+- Lectura B: ${b.min ?? "null"} min, ${b.km ?? "null"} km, ${b.kcal ?? "null"} kcal.
+Mira la foto con calma, número por número, y da los valores correctos. Pueden ser de A, de B o distintos si los dos se equivocaron.
+Si no estás seguro de un número, confianza = "baja".`;
+
+// Doble chequeo: dos modelos leen la foto por separado. Si coinciden, listo.
+// Si no, un tercer chequeo (el modelo más fuerte, viendo las dos lecturas) decide y el entreno queda para revisar si sigue la duda.
 window.leerReloj = async function (blob, tipoElegido) {
-  const data = await aBase64(blob);
-  let ultimo;
-  for (const [nombre, ms] of MODELOS) {
-    try {
-      const model = getGenerativeModel(ai, { model: nombre, generationConfig: { responseMimeType: "application/json", responseSchema: esquema } });
-      const r = await conTiempo(model.generateContent([PROMPT(tipoElegido), { inlineData: { data, mimeType: blob.type || "image/jpeg" } }]), ms);
-      const j = JSON.parse(r.response.text());
-      const n = v => (typeof v === "number" && isFinite(v) && v >= 0 ? Math.round(v * 10) / 10 : null);
-      return { min: n(j.minutos), km: n(j.km), kcal: j.kcal == null ? null : Math.round(j.kcal), tipo: j.tipo || "desconocido", esReloj: !!j.esReloj, confianza: j.confianza || "baja", nota: j.nota || "", modelo: nombre };
-    } catch (e) { ultimo = e; console.warn("IA", nombre, e && e.message); }
+  const data = await aBase64(blob), foto = { inlineData: { data, mimeType: blob.type || "image/jpeg" } };
+  const [ra, rb] = await Promise.allSettled(MODELOS.map(([n, ms]) => leerCon(n, ms, [PROMPT(tipoElegido), foto])));
+  const a = ra.status === "fulfilled" ? ra.value : null, b = rb.status === "fulfilled" ? rb.value : null;
+  if (!a && !b) throw (ra.reason || rb.reason || new Error("La IA no respondió"));
+  if (!a || !b) { const x = a || b; return { ...x, check: { ok: null, lecturas: 1 } }; }
+  const corta = x => ({ min: x.min, km: x.km, kcal: x.kcal });
+  if (coinciden(a, b)) return { ...a, confianza: a.confianza === "baja" && b.confianza === "baja" ? "baja" : "alta", check: { ok: true, lecturas: 2 } };
+  try {
+    const c = await leerCon(MODELOS[1][0], 30000, [ARBITRO(tipoElegido, a, b), foto]);
+    const conUna = coinciden(c, a) || coinciden(c, b);
+    return { ...c, check: { ok: false, lecturas: 3, a: corta(a), b: corta(b), revisar: !conUna || c.confianza === "baja" } };
+  } catch (e) {
+    // sin árbitro: se queda con la lectura más baja (no regala medallas) y pide revisión
+    const m = (p, q) => p == null ? q : q == null ? p : Math.min(p, q);
+    return { ...a, min: m(a.min, b.min), km: m(a.km, b.km), kcal: m(a.kcal, b.kcal), confianza: "baja", check: { ok: false, lecturas: 2, a: corta(a), b: corta(b), revisar: true } };
   }
-  throw ultimo || new Error("La IA no respondió");
 };
 // FAM Coach: conversación corta con el contexto del miembro (semana, racha, plan).
 const COACH = `Eres FAM Coach, el entrenador del grupo FAM Club (amigos en Lima que entrenan juntos).

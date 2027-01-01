@@ -181,7 +181,7 @@ label.f input:focus,.inp:focus{border-color:var(--gold);outline:0}
 .medal{position:relative}
 .mtag{position:absolute;top:2px;right:4px;font:700 10px/1 "Oswald",sans-serif;font-style:normal;background:var(--ok);color:#04140a;border-radius:5px;padding:2px 4px;z-index:1}
 .medal:not(.on) .mtag{background:var(--raise);color:var(--muted);box-shadow:0 0 0 1px var(--hair) inset}
-.note.warn{color:#FF8A5C}.maport{margin:6px 0 4px}
+.note.warn{color:#FF8A5C}.iacheck{font-size:13px;margin:6px 0 0;padding:6px 10px;border-radius:10px;background:var(--raise);color:var(--muted)}.iacheck.ok{color:var(--ok)}.iacheck.no{color:#FF8A5C}.maport{margin:6px 0 4px}
 .mdesc{display:inline-block;font-size:13px;font-weight:600;color:var(--ok);margin:0 0 8px}
 .mdet{display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;align-items:center;margin-top:10px;padding:14px;background:var(--raise);border:1px solid var(--hair);border-radius:16px}
 .mdet .msvg{width:72px;height:83px}
@@ -545,6 +545,7 @@ nav.tabs button[aria-selected=true] svg{color:var(--gold);transform:translateY(-
       <div class="ia-top"><svg class="i"><use href="#i-spark"/></svg><b id="iaT">Leyendo tu reloj</b></div>
       <div class="ia-datos" id="iaDatos"></div>
       <p class="note" id="iaNota"></p>
+      <p class="iacheck" id="iaCheck" hidden></p>
       <button type="button" class="link" id="iaEditar" hidden>Corregir los números</button>
       <div class="g2" id="iaEdit" hidden>
         <label class="f" for="minR">Minutos<input id="minR" inputmode="numeric" autocomplete="off"></label>
@@ -618,9 +619,9 @@ nav.tabs button[aria-selected=true] svg{color:var(--gold);transform:translateY(-
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="/config.js"></script>
-<script src="/medallas.js?v=20270101b"></script>
-<script src="/app.js?v=20270101b"></script>
-<script src="/coach.js?v=20270101b"></script>
-<script type="module" src="/ia.js?v=20270101b"></script>
+<script src="/medallas.js?v=20270101c"></script>
+<script src="/app.js?v=20270101c"></script>
+<script src="/coach.js?v=20270101c"></script>
+<script type="module" src="/ia.js?v=20270101c"></script>
 </body>
 </html>

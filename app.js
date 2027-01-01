@@ -136,6 +136,9 @@ function rachaMax(mid){ let n = 0, max = 0; for(const w of cerradas()){ n = dias
 const TOPE = {kcal:2500, min:600, km:{correr:60, caminata:60, trekking:60, otro:60, nadar:15, ciclismo:250, gimnasio:0, casa:0}};
 const raro = e => { const k = num(e.kcal)||0, m = num(e.min)||0, km = num(e.km)||0, tk = TOPE.km[e.tipo] ?? 60;
   return k > TOPE.kcal || m > TOPE.min || (km > 0 && tk === 0 ? false : km > tk); };
+// Un entreno "por revisar" (doble chequeo con dudas, número subido a mano o fuera de tope) cuenta para la semana,
+// pero no suma a medallas ni descuentos hasta que el administrador lo confirme con "Corregir datos".
+const porRevisar = e => !e.corregido && (raro(e) || !!(e.ia && (e.ia.check?.revisar || e.ia.inflado)));
 const kcalDe = e => { const k = num(e.kcal) || 0; return k > TOPE.kcal ? 0 : k; };
 const kmDe = e => { const k = num(e.km) || 0, tk = TOPE.km[e.tipo] ?? 60; return tk && k > tk ? 0 : k; };
 const mismoMes = (ts, ref = new Date()) => { const d = new Date(ts); return d.getMonth()===ref.getMonth() && d.getFullYear()===ref.getFullYear(); };
@@ -147,7 +150,7 @@ function medallaSVG(fig, on){ return MED().svg({id:"t"+fig, n:"Título", fam:"cl
 const memoMed = new Map();
 function statsMedallas(mid, hasta = Infinity){
   const corte = Math.min(hasta, Date.now());
-  const es = entrenos.filter(e=>e.mid===mid && valido(e) && e.ts < corte);
+  const es = entrenos.filter(e=>e.mid===mid && valido(e) && !porRevisar(e) && e.ts < corte);
   const me = miembros.find(m=>m.id===mid);
   const semanas = [...new Set(es.map(e=>weekStart(e.ts)))], dias = new Set(es.map(e=>dayKey(e.ts)));
   const diasW = ws => new Set(es.filter(e=>weekStart(e.ts)===ws).map(e=>dayKey(e.ts))).size;
@@ -186,7 +189,7 @@ function statsMedallas(mid, hasta = Infinity){
 // Un plan del coach se gana con el 80% de las salidas y la carrera final (con una semana de margen).
 function planesHechos(mid, corte){
   const out = {}, M = MED(); if(!M.plan) return out;
-  const runs = entrenos.filter(e=>e.mid===mid && valido(e) && e.tipo==="correr" && e.ts < corte);
+  const runs = entrenos.filter(e=>e.mid===mid && valido(e) && !porRevisar(e) && e.tipo==="correr" && e.ts < corte);
   const grupos = new Map(); runs.filter(e=>e.plan && e.plan.id).forEach(e=>grupos.set(e.plan.id+"|"+e.plan.inicio, e.plan));
   for(const pl of grupos.values()){
     const P = M.plan(pl.id); if(!P || out[pl.id]) continue;
@@ -401,17 +404,17 @@ function vMuro(){
         <div class="act"><i class="dot" style="--c:${t.c}"></i><span>${esc(t.n)}</span>${dat?`<span class="muted">${dat}</span>`:""}</div>
         ${e.anulado ? `<p class="bad">Anulado por el administrador</p>` : f.length ? `<p class="bad">No cuenta: falta ${esc(f.join(", "))}</p>` : ""}
         ${e.nota ? `<p>${esc(e.nota)}</p>` : ""}
-        ${raro(e) && !e.corregido ? `<p class="note warn">Revisar datos: ${num(e.kcal)>TOPE.kcal?`${esc(e.kcal)} kcal`:num(e.min)>TOPE.min?`${esc(e.min)} min`:`${esc(e.km)} km`} parece un error de lectura. No suma a medallas hasta corregirlo.</p>` : ""}${e.corregido ? `<p class="note">Datos corregidos por el administrador</p>` : e.ia && e.ia.editado ? `<p class="note">Números corregidos a mano</p>` : e.ia && !e.ia.esReloj ? `<p class="note">La IA no reconoció un reloj en la foto</p>` : ""}
+        ${porRevisar(e) ? `<p class="note warn">Revisar datos: ${raro(e) ? `${num(e.kcal)>TOPE.kcal?`${esc(e.kcal)} kcal`:num(e.min)>TOPE.min?`${esc(e.min)} min`:`${esc(e.km)} km`} parece un error de lectura` : e.ia?.inflado ? "los números se subieron a mano por encima de lo que leyó la IA" : `las lecturas de la IA no coinciden (${[e.ia.check.a, e.ia.check.b].map(x=>`${x.kcal ?? "–"} kcal · ${x.km ?? "–"} km · ${x.min ?? "–"} min`).join(" / ")})`}. Cuenta para la semana, pero no suma a medallas hasta que el administrador lo confirme.</p>` : e.ia?.check?.ok ? `<p class="note">Doble chequeo de la IA ✓</p>` : ""}${e.corregido ? `<p class="note">Datos corregidos por el administrador</p>` : e.ia && e.ia.editado ? `<p class="note">Números corregidos a mano</p>` : e.ia && !e.ia.esReloj ? `<p class="note">La IA no reconoció un reloj en la foto</p>` : ""}
         <div class="row">
           ${mio ? `<span class="note">${n} ${n===1?"visto bueno":"vistos buenos"}</span><button class="btn sm ghost" data-del="${esc(e.id)}" style="margin-left:auto">Borrar</button>` :
             myId ? `<button class="vb press" data-vb="${esc(e.id)}" aria-pressed="${di}" aria-label="${di?"Quitar visto bueno":"Dar visto bueno"}"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5"/></svg>Visto bueno<span class="num">${n||""}</span></button>` : ""}
           ${isAdmin && !mio ? `<span class="row" style="margin-left:auto;gap:4px"><button class="btn sm ghost" data-anular="${esc(e.id)}">${e.anulado?"Reactivar":"Anular"}</button><button class="btn sm ghost" data-del="${esc(e.id)}">Borrar</button></span>` : ""}
         </div>
-        ${isAdmin ? `<details class="corr"><summary class="link">Corregir datos</summary>
+        ${isAdmin ? `<details class="corr"${porRevisar(e)?" open":""}><summary class="link">${porRevisar(e)?"Confirmar o corregir datos":"Corregir datos"}</summary>
           <form class="corrF" data-corr="${esc(e.id)}">
             <label>Actividad<select name="tipo">${Object.entries(TIPOS).map(([k,v])=>`<option value="${k}"${k===e.tipo?" selected":""}>${esc(v.n)}</option>`).join("")}</select></label>
             <div class="corrG"><label>Min<input name="min" inputmode="decimal" value="${esc(e.min??"")}"></label><label>Km<input name="km" inputmode="decimal" value="${esc(e.km??"")}"></label><label>Kcal<input name="kcal" inputmode="decimal" value="${esc(e.kcal??"")}"></label></div>
-            <button class="btn sm gold press" type="submit">Guardar corrección</button>
+            <button class="btn sm gold press" type="submit">${porRevisar(e)?"Confirmar estos datos":"Guardar corrección"}</button>
           </form></details>` : ""}
       </div>
     </article>`;
@@ -558,7 +561,7 @@ function datosIA(){
   $("iaDatos").innerHTML = celda("min","Minutos"," min") + celda("km","Km"," km") + celda("kcal","Kcal"," kcal");
 }
 async function leerIA(blob){
-  iaRes = null; iaEditado = false; iaLeyendo = true;
+  iaRes = null; iaEditado = false; iaLeyendo = true; if($("iaCheck")) $("iaCheck").hidden = true;
   const box = $("iaBox"); box.hidden = false; box.classList.add("cargando"); $("iaT").textContent = "Leyendo tu reloj"; $("iaDatos").innerHTML = ""; $("iaNota").textContent = "La IA saca los minutos, la distancia y las calorías de la foto.";
   $("iaEditar").hidden = true; $("iaEdit").hidden = true; $("saveR").disabled = true; $("saveR").textContent = "Leyendo el reloj";
   try{
@@ -568,6 +571,9 @@ async function leerIA(blob){
     const visto = TIPOS[r.tipo];
     $("iaT").textContent = r.esReloj ? "La IA leyó tu reloj" : "No parece la foto de un reloj";
     $("iaNota").textContent = [r.nota, visto && r.tipo !== $("tipoR").value ? `La pantalla parece de ${visto.n}.` : ""].filter(Boolean).join(" ");
+    const ck = r.check || {};
+    $("iaCheck").hidden = false; $("iaCheck").className = "iacheck " + (ck.ok ? "ok" : ck.revisar ? "no" : "");
+    $("iaCheck").textContent = ck.ok ? "Doble chequeo: dos lecturas independientes coinciden." : ck.lecturas === 3 && !ck.revisar ? "Doble chequeo: las lecturas no coincidían y un tercer chequeo confirmó estos números." : ck.revisar ? "Doble chequeo: las lecturas no coinciden. Revisa los números; el administrador lo va a confirmar." : "Se leyó una sola vez (la otra lectura no respondió).";
     $("iaEditar").hidden = false;
   }catch(err){
     console.error(err); $("iaT").textContent = "No se pudo leer la foto";
@@ -578,6 +584,9 @@ async function leerIA(blob){
 }
 $("iaEditar").onclick = () => { $("iaEdit").hidden = false; $("iaEditar").hidden = true; mv($("iaEdit"),[{opacity:0, transform:"translateY(-6px)"},{opacity:1, transform:"none"}],{duration:220}); };
 ["minR","kmR","kcalR"].forEach(id => $(id).addEventListener("input", () => { iaEditado = true; }));
+// Si la persona sube a mano un número por encima de lo que leyó la IA (más de 10 %), el entreno queda para revisar.
+function inflado(){ if(!iaRes || !iaEditado) return false; const sube = (k, id) => { const ia = iaRes[k], v = num($(id).value); return v != null && (ia == null ? v > 0 : v > ia * 1.1 + 1); };
+  return sube("min","minR") || sube("km","kmR") || sube("kcal","kcalR"); }
 function syncForm(){
   if(!$("iaBox").hidden) datosIA();
   const pasos = [true, !!(fotoYo && fotoRel), !!(fotoYo && fotoRel) && !iaLeyendo];
@@ -662,7 +671,7 @@ $("regForm").addEventListener("submit", async e=>{
     const subir = async blob => { const d = await aDataURL(blob); const ref = fs.collection("fotos").doc(); await ref.set({d, uid:myId}); fotoCache[ref.id] = d; return ref.id; };
     const [a, b] = [await subir(fotoYo), await subir(fotoRel)];
     const d = {mid, tipo:$("tipoR").value, min:num($("minR").value), km:num($("kmR").value), kcal:num($("kcalR").value), nota:$("notaR").value.trim(), foto:a, fotoReloj:b, ok:{}, anulado:false, por:myId, ts:Date.now(), ...extraCoach(mid, $("tipoR").value),
-      ia: iaRes ? {min:iaRes.min, km:iaRes.km, kcal:iaRes.kcal, tipo:iaRes.tipo, esReloj:iaRes.esReloj, confianza:iaRes.confianza, modelo:iaRes.modelo, editado:iaEditado} : null};
+      ia: iaRes ? {min:iaRes.min, km:iaRes.km, kcal:iaRes.kcal, tipo:iaRes.tipo, esReloj:iaRes.esReloj, confianza:iaRes.confianza, modelo:iaRes.modelo, editado:iaEditado, check:iaRes.check || null, inflado:inflado()} : null};
     const ws = weekStart(Date.now()), antes = diasDe(mid, ws);
     const ganadas0 = new Set(medallas(mid).filter(x=>x.on).map(x=>x.d.id));
     const ref = fs.collection("entrenos").doc(); await ref.set(d);
@@ -936,7 +945,7 @@ $("instNo").onclick = () => { try{ sessionStorage.setItem("famInstNo","1"); }cat
 mostrarInstalar();
 if("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(()=>{});
 // Si hay una versión nueva de la app, se recarga sola al volver a abrirla (el ícono instalado a veces guarda la vieja).
-const VERSION_APP = "2027-01-01-medallas";
+const VERSION_APP = "2027-01-01-doblecheck";
 async function revisarVersion(){
   try{ const r = await fetch("/version.json?t=" + Date.now(), {cache:"no-store"}); const j = await r.json();
     if(j.v && j.v !== VERSION_APP && !document.querySelector(".sheet:not([hidden]), #casaPlay:not([hidden])")) location.reload(); }catch(_){}
