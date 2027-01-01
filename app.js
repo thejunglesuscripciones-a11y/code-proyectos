@@ -131,7 +131,13 @@ function racha(mid){
 }
 // la mejor racha de la historia: las medallas de racha no se pierden si la racha se corta
 function rachaMax(mid){ let n = 0, max = 0; for(const w of cerradas()){ n = diasDe(mid, w) >= cfg.meta ? n + 1 : 0; max = Math.max(max, n); } return Math.max(max, racha(mid)); }
-const kcalDe = e => num(e.kcal) || 0;
+// Topes de lo creíble en un solo entreno: si la IA o alguien escribe un número imposible, no suma a las medallas
+// hasta que el administrador lo corrija (en el Muro sale "Revisar datos").
+const TOPE = {kcal:2500, min:600, km:{correr:60, caminata:60, trekking:60, otro:60, nadar:15, ciclismo:250, gimnasio:0, casa:0}};
+const raro = e => { const k = num(e.kcal)||0, m = num(e.min)||0, km = num(e.km)||0, tk = TOPE.km[e.tipo] ?? 60;
+  return k > TOPE.kcal || m > TOPE.min || (km > 0 && tk === 0 ? false : km > tk); };
+const kcalDe = e => { const k = num(e.kcal) || 0; return k > TOPE.kcal ? 0 : k; };
+const kmDe = e => { const k = num(e.km) || 0, tk = TOPE.km[e.tipo] ?? 60; return tk && k > tk ? 0 : k; };
 const mismoMes = (ts, ref = new Date()) => { const d = new Date(ts); return d.getMonth()===ref.getMonth() && d.getFullYear()===ref.getFullYear(); };
 // Medallas personalizadas: definiciones y dibujo en /medallas.js (FAM_MEDALLAS)
 const MED = () => window.FAM_MEDALLAS;
@@ -146,7 +152,7 @@ function statsMedallas(mid, hasta = Infinity){
   const semanas = [...new Set(es.map(e=>weekStart(e.ts)))], dias = new Set(es.map(e=>dayKey(e.ts)));
   const diasW = ws => new Set(es.filter(e=>weekStart(e.ts)===ws).map(e=>dayKey(e.ts))).size;
   const kmTipo = {}, nTipo = {}, mesK = {}, mesD = {};
-  es.forEach(e=>{ kmTipo[e.tipo] = (kmTipo[e.tipo]||0) + (num(e.km)||0); nTipo[e.tipo] = (nTipo[e.tipo]||0) + 1;
+  es.forEach(e=>{ kmTipo[e.tipo] = (kmTipo[e.tipo]||0) + kmDe(e); nTipo[e.tipo] = (nTipo[e.tipo]||0) + 1;
     const d = new Date(e.ts), k = d.getFullYear()*12+d.getMonth(); mesK[k] = (mesK[k]||0) + kcalDe(e); (mesD[k] = mesD[k] || new Set()).add(dayKey(e.ts)); });
   const cerr = cerradas().filter(w=>w+WEEK <= corte);
   // racha máxima hasta el corte
@@ -165,11 +171,11 @@ function statsMedallas(mid, hasta = Infinity){
     mes5: mesesCon(5), mes7: mesesCon(7),
     madrugadas: new Set(es.filter(e=>new Date(e.ts).getHours()<7).map(e=>dayKey(e.ts))).size,
     noches: new Set(es.filter(e=>new Date(e.ts).getHours()>=21).map(e=>dayKey(e.ts))).size,
-    runMax: Math.max(0, ...es.filter(e=>e.tipo==="correr").map(e=>num(e.km)||0)),
-    km: es.reduce((t,e)=>t+(num(e.km)||0),0), kmTipo, nTipo,
+    runMax: Math.max(0, ...es.filter(e=>e.tipo==="correr").map(kmDe)),
+    km: es.reduce((t,e)=>t+kmDe(e),0), kmTipo, nTipo,
     kcalSem: Math.max(0, ...semanas.map(ws=>es.filter(e=>weekStart(e.ts)===ws).reduce((t,e)=>t+kcalDe(e),0))),
     kcalMes: Math.max(0, ...Object.values(mesK)), kcalTot: es.reduce((t,e)=>t+kcalDe(e),0),
-    kpm: Math.max(0, ...es.filter(e=>num(e.min)>=20).map(e=>kcalDe(e)/num(e.min))),
+    kpm: Math.max(0, ...es.filter(e=>num(e.min)>=20 && num(e.min)<=TOPE.min).map(e=>kcalDe(e)/num(e.min))),
     tipos: new Set(es.map(e=>e.tipo)).size,
     vbDados: me?.uid ? entrenos.filter(e=>e.ok && e.ok[me.uid] && e.mid!==mid && e.ts < corte).length : 0,
     empujonesOk: empOk, perfectas: perf.filter(Boolean).length, perfectasSeguidas: psMax,
@@ -223,14 +229,23 @@ function descuentos(m){
 }
 const fmtMed = (v, u) => { const r = Math.round(v*10)/10; return `${r>=1000 ? Math.round(r).toLocaleString("es-PE") : String(r).replace(".",",")} ${u}`; };
 function medallaHtml(x, mid){
-  return `<button type="button" class="medal ${x.on?"on":""}" data-med="${x.d.id}" data-mid="${mid}" aria-label="${esc(x.d.n)}${x.on?", ganada":""}${x.d.d?`, baja ${x.d.d} dólares`:""}">${x.d.d?`<i class="mtag">-${x.d.d}</i>`:""}${MED().svg(x.d, x.v, {uid:mid})}<span>${esc(x.d.n)}</span></button>`;
+  return `<button type="button" class="medal ${x.on?"on":""}" data-med="${x.d.id}" data-mid="${mid}" aria-label="${esc(x.d.n)}${x.on?", ganada":""}${x.d.d?`, baja ${x.d.d} dólares`:""}">${x.d.d?`<i class="mtag">${x.on?`−$${x.d.d}`:`$${x.d.d}`}</i>`:""}${MED().svg(x.d, x.v, {uid:mid})}<span>${esc(x.d.n)}</span></button>`;
 }
-function medallaDetalle(x, quien){
+// Para revisar una medalla: los entrenos que más aportan a ella (kcal o km).
+function aportes(x, mid){
+  const u = x.d.u; if(!mid || !(u === "kcal" || u === "km")) return "";
+  const val = u === "kcal" ? kcalDe : kmDe;
+  const es = entrenos.filter(e=>e.mid===mid && valido(e) && val(e) > 0).sort((a,b)=>val(b)-val(a)).slice(0,3);
+  if(!es.length) return "";
+  const f = ts => new Date(ts).toLocaleDateString("es-PE",{day:"numeric", month:"short"});
+  return `<p class="note maport">Lo que más suma: ${es.map(e=>`${f(e.ts)}, ${esc(TIPOS[e.tipo]?.n || e.tipo)}: ${fmtMed(val(e), u)}`).join(" · ")}</p>`;
+}
+function medallaDetalle(x, quien, mid){
   const pct = Math.min(100, x.v / x.d.meta * 100);
   return `<div class="mdet ${x.on?"on":""}">${MED().svg(x.d, x.v, {uid:"det"})}<div>
     <b>${esc(x.d.n)}</b><p>${esc(x.d.como)}</p>${x.d.d ? `<span class="mdesc">Baja ${money(x.d.d)} de la deuda</span>` : ""}
     <div class="mbar"><i style="width:${pct}%"></i></div>
-    <span class="note">${x.on ? `${esc(quien)} la ganó: lleva ${fmtMed(x.v, x.d.u)}.` : `Va en ${fmtMed(Math.min(x.v, x.d.meta), "")}de ${fmtMed(x.d.meta, x.d.u)}. Le ${x.d.meta - x.v === 1 ? "falta" : "faltan"} ${fmtMed(x.d.meta - x.v, x.d.u)}.`}</span>
+    ${x.on ? aportes(x, mid) : ""}<span class="note">${x.on ? `${esc(quien)} la ganó: lleva ${fmtMed(x.v, x.d.u)}.` : `Va en ${fmtMed(Math.min(x.v, x.d.meta), "")}de ${fmtMed(x.d.meta, x.d.u)}. Le ${x.d.meta - x.v === 1 ? "falta" : "faltan"} ${fmtMed(x.d.meta - x.v, x.d.u)}.`}</span>
   </div></div>`;
 }
 // Títulos del mes: quién lidera cada cosa (incluye uno en broma)
@@ -386,7 +401,7 @@ function vMuro(){
         <div class="act"><i class="dot" style="--c:${t.c}"></i><span>${esc(t.n)}</span>${dat?`<span class="muted">${dat}</span>`:""}</div>
         ${e.anulado ? `<p class="bad">Anulado por el administrador</p>` : f.length ? `<p class="bad">No cuenta: falta ${esc(f.join(", "))}</p>` : ""}
         ${e.nota ? `<p>${esc(e.nota)}</p>` : ""}
-        ${e.corregido ? `<p class="note">Datos corregidos por el administrador</p>` : e.ia && e.ia.editado ? `<p class="note">Números corregidos a mano</p>` : e.ia && !e.ia.esReloj ? `<p class="note">La IA no reconoció un reloj en la foto</p>` : ""}
+        ${raro(e) && !e.corregido ? `<p class="note warn">Revisar datos: ${num(e.kcal)>TOPE.kcal?`${esc(e.kcal)} kcal`:num(e.min)>TOPE.min?`${esc(e.min)} min`:`${esc(e.km)} km`} parece un error de lectura. No suma a medallas hasta corregirlo.</p>` : ""}${e.corregido ? `<p class="note">Datos corregidos por el administrador</p>` : e.ia && e.ia.editado ? `<p class="note">Números corregidos a mano</p>` : e.ia && !e.ia.esReloj ? `<p class="note">La IA no reconoció un reloj en la foto</p>` : ""}
         <div class="row">
           ${mio ? `<span class="note">${n} ${n===1?"visto bueno":"vistos buenos"}</span><button class="btn sm ghost" data-del="${esc(e.id)}" style="margin-left:auto">Borrar</button>` :
             myId ? `<button class="vb press" data-vb="${esc(e.id)}" aria-pressed="${di}" aria-label="${di?"Quitar visto bueno":"Dar visto bueno"}"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5"/></svg>Visto bueno<span class="num">${n||""}</span></button>` : ""}
@@ -727,7 +742,7 @@ $("view").addEventListener("click", async e=>{
   if(md){ const box = $("md_"+md.dataset.mid), m = miembros.find(v=>v.id===md.dataset.mid), x = medallas(md.dataset.mid).find(v=>v.d.id===md.dataset.med);
     const igual = box.dataset.k === md.dataset.med; box.dataset.k = igual ? "" : md.dataset.med;
     md.parentElement.querySelectorAll(".medal").forEach(b=>b.classList.toggle("sel", !igual && b===md));
-    box.innerHTML = igual ? "" : medallaDetalle(x, m?.apodo || "");
+    box.innerHTML = igual ? "" : medallaDetalle(x, m?.apodo || "", m?.id);
     if(!igual){ const d = box.firstElementChild; mv(d,[{opacity:0, transform:"translateY(6px)"},{opacity:1, transform:"none"}],{duration:220});
       mv(d.querySelector(".mbar i"),[{transform:"scaleX(0)"},{transform:"scaleX(1)"}],{duration:600, delay:80});
       box.scrollIntoView({block:"nearest", behavior: RM ? "auto" : "smooth"});
@@ -921,7 +936,7 @@ $("instNo").onclick = () => { try{ sessionStorage.setItem("famInstNo","1"); }cat
 mostrarInstalar();
 if("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(()=>{});
 // Si hay una versión nueva de la app, se recarga sola al volver a abrirla (el ícono instalado a veces guarda la vieja).
-const VERSION_APP = "2026-12-31-coach3d";
+const VERSION_APP = "2027-01-01-medallas";
 async function revisarVersion(){
   try{ const r = await fetch("/version.json?t=" + Date.now(), {cache:"no-store"}); const j = await r.json();
     if(j.v && j.v !== VERSION_APP && !document.querySelector(".sheet:not([hidden]), #casaPlay:not([hidden])")) location.reload(); }catch(_){}

@@ -93,7 +93,7 @@ function figuraSVG(){
   return `<svg viewBox="0 0 100 100" class="fig" aria-hidden="true"><line x1="6" y1="90" x2="94" y2="90" class="piso"/>
     <g class="cuerpo"><polyline class="b" data-k="n,ce,cm"/><polyline class="b" data-k="n,de,dm"/><polyline class="b" data-k="c,cr,cp"/><polyline class="b" data-k="c,dr,dp"/><polyline class="t" data-k="n,c"/><circle class="cab" r="6"/></g></svg>`;
 }
-let anim = null;
+let anim = null; window.__figSVG = figuraSVG();
 function animarFigura(svg, ej){
   cancelAnimationFrame(anim);
   const lines = [...svg.querySelectorAll("[data-k]")], cab = svg.querySelector(".cab"), ps = EJ[ej].p, ms = EJ[ej].ms, t0 = performance.now();
@@ -106,12 +106,40 @@ function animarFigura(svg, ej){
 }
 
 /* ---------- reproductor de rutina ---------- */
-// Coach 3D (three.js + mannequin.js) cargado solo al empezar. Si el teléfono no tiene WebGL, queda la figura de líneas.
-let run = null, c3d = null, c3dCarga = null;
-function cargar3D(canvas){
-  if(c3d) return Promise.resolve(c3d);
-  if(!c3dCarga) c3dCarga = import("/coach3d.js?v=" + (window.FAM_V || "1")).then(m => (c3d = m.crearCoach3D(canvas))).catch(e => { console.warn("coach3d", e); c3dCarga = null; return null; });
-  return c3dCarga;
+// Cada ejercicio: dos fotos del mismo atleta (posición inicial y final) con los músculos que trabaja en dorado.
+// Si las fotos no cargan, queda la figura de líneas.
+let run = null;
+const IMG_V = "1";
+const img = (ej, k) => `/img/ej/${ej}_${k}.webp?v=${IMG_V}`;
+const INFO = {
+  jacks:{m:"Hombros, gemelos y cadera", c:["Aterriza suave en la punta de los pies.","Brazos estirados hasta arriba.","Rodillas un poco flexionadas, nunca trabadas."]},
+  rodillas:{m:"Flexores de cadera, cuádriceps y abdomen", c:["Sube la rodilla hasta la altura de la cadera.","Tronco recto, no te eches hacia atrás.","Mueve los brazos al ritmo de las piernas."]},
+  sentadilla:{m:"Cuádriceps y glúteos", c:["Cadera atrás, como si te sentaras en una silla.","Rodillas en la línea de los pies, sin juntarlas.","Talones apoyados y pecho arriba."]},
+  zancada:{m:"Cuádriceps, glúteos e isquiotibiales", c:["Baja hasta que ambas rodillas formen 90°.","Rodilla de adelante encima del tobillo.","Tronco recto, no te inclines."]},
+  flexiones:{m:"Pecho, tríceps y hombros", c:["Cuerpo recto de la cabeza a los talones.","Codos a 45°, pegados al cuerpo.","Si cuesta, apoya las rodillas y sigue."]},
+  plancha:{m:"Abdomen, oblicuos y espalda baja", c:["Codos justo debajo de los hombros.","No hundas ni subas la cadera.","Respira, no aguantes el aire."]},
+  escalador:{m:"Abdomen, cadera y hombros", c:["Manos debajo de los hombros.","Espalda plana, cadera a la altura de los hombros.","Mira al piso un poco adelante, no a tus pies."]},
+  puente:{m:"Glúteos e isquiotibiales", c:["Sube hasta alinear hombros, cadera y rodillas.","Aprieta los glúteos arriba un segundo.","No arquees la espalda baja."]},
+  abdominal:{m:"Abdomen", c:["Espalda baja pegada al piso.","No jales el cuello con las manos.","Sube con el abdomen, despacio."]},
+  burpee:{m:"Piernas, pecho, hombros y abdomen", c:["Manos al piso delante de los pies.","Salta con los brazos arriba.","A tu ritmo, sin perder la forma."]},
+  descanso:{m:"", c:["Respira hondo por la nariz.","Toma agua si lo necesitas."]}
+};
+const fotosOk = {};
+function probarFotos(ej){ if(ej in fotosOk) return fotosOk[ej]; fotosOk[ej] = new Promise(r => { let n = 0, ok = 0; ["a","b"].forEach(k => { const im = new Image(); im.onload = () => { ok++; if(++n === 2) r(ok === 2); }; im.onerror = () => { if(++n === 2) r(false); }; im.src = img(ej, k); }); }); return fotosOk[ej]; }
+let flip = 0;
+function mostrarEj(ej, preview){
+  clearInterval(flip); cancelAnimationFrame(anim);
+  const el = $c("casaPlay"), st = el.querySelector(".cp-stage"), A = st.querySelector(".cp-f.a"), B = st.querySelector(".cp-f.b"), fig = st.querySelector(".fig");
+  st.classList.toggle("prev", !!preview);
+  probarFotos(ej).then(ok => {
+    if(!run || (run.vista !== ej)) return;
+    st.classList.toggle("foto", ok);
+    if(!ok){ animarFigura(fig, ej); return; }
+    A.src = img(ej, "a"); B.src = img(ej, "b"); A.classList.add("on"); B.classList.remove("on");
+    if(RM) return;
+    const paso = Math.max(450, (EJ[ej]?.ms || 1500) / 2); let t = 0;
+    flip = setInterval(() => { if(run?.pausa) return; t ^= 1; A.classList.toggle("on", !t); B.classList.toggle("on", !!t); }, paso);
+  });
 }
 
 /* Sonido: WebAudio con envolventes (nada de pitidos planos) */
@@ -160,81 +188,88 @@ const FRASES = {
 
 function armar(rut, int){
   const I = INT[int], total = rut.min*60, bloques = [];
-  let t = 0, k = 0;
-  while(t < total){ const ej = rut.ej[k % rut.ej.length]; bloques.push({ej, s:I.w}); t += I.w; if(t >= total) break; bloques.push({ej:"descanso", s:Math.min(I.r, total - t), sig:rut.ej[(k+1) % rut.ej.length]}); t += I.r; k++; }
+  let t = 0, k = 0; const L = rut.ej.length;
+  while(t < total){ const ej = rut.ej[k % L]; bloques.push({ej, s:I.w, r:Math.floor(k/L)+1, p:(k%L)+1}); t += I.w; if(t >= total) break; bloques.push({ej:"descanso", s:Math.min(I.r, total - t), sig:rut.ej[(k+1) % L]}); t += I.r; k++; }
+  const rondas = Math.max(...bloques.map(b => b.r || 0));
+  bloques.forEach(b => b.R = rondas);
   return bloques;
 }
-function segmentos(){
-  const el = $c("casaPlay").querySelector(".cp-seg"), tr = run.bl.filter(b => b.ej !== "descanso");
-  el.innerHTML = tr.map(() => "<i><b></b></i>").join("");
+const mmss = s => `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
+function restante(){ if(!run) return 0; const i = Math.max(0, run.i); return run.quedan + run.bl.slice(i+1).reduce((t,b)=>t+b.s, 0) + (run.i < 0 ? run.bl[0].s : 0); }
+function pintaTop(){
+  const el = $c("casaPlay"), tot = run.bl.reduce((t,b)=>t+b.s, 0), r = restante();
+  el.querySelector(".cp-left").textContent = mmss(r);
+  el.querySelector(".cp-bar i").style.width = ((1 - r/tot)*100).toFixed(2) + "%";
 }
-function pintaSeg(){
-  const segs = $c("casaPlay").querySelectorAll(".cp-seg b"); let n = -1;
-  run.bl.forEach((b, i) => { if(b.ej === "descanso") return; n++; const s = segs[n]; if(!s) return;
-    s.style.width = i < run.i ? "100%" : i === run.i ? ((1 - run.quedan/b.s)*100).toFixed(1) + "%" : (i === run.i + 1 && run.bl[run.i].ej === "descanso" ? "0%" : "0%"); });
+function pintaSig(ej){
+  const el = $c("casaPlay"), n = el.querySelector(".cp-next");
+  if(!ej){ n.hidden = true; return; }
+  n.hidden = false; n.querySelector("b").textContent = EJ[ej]?.n || "";
+  const im = n.querySelector("img"); probarFotos(ej).then(ok => { im.hidden = !ok; if(ok) im.src = img(ej, "a"); });
 }
+let claveT = 0;
+function claves(ej){
+  clearInterval(claveT); const c = INFO[ej]?.c || [], p = $c("casaPlay").querySelector(".cp-clave"); let k = 0;
+  const pon = t => { p.textContent = t; mv(p,[{opacity:0, transform:"translateY(6px)"},{opacity:1, transform:"none"}],{duration:280, easing:"cubic-bezier(.23,1,.32,1)"}); };
+  if(!c.length){ p.textContent = ""; return; }
+  pon(c[0]); claveT = setInterval(() => { if(run?.pausa) return; k = (k+1) % c.length; pon(c[k]); }, 7000);
+}
+function siguienteTrab(){ for(let j = run.i + 1; j < run.bl.length; j++) if(run.bl[j].ej !== "descanso") return run.bl[j].ej; return null; }
 async function empezar(rid, int){
   const rut = RUTINAS.find(r=>r.id===rid); if(!rut) return;
   const bl = armar(rut, int), el = $c("casaPlay");
-  ac(); decir(`Prepárate, ${nom() || "campeón"}. Empezamos con ${EJ[bl[0].ej].n.toLowerCase()}.`);
+  ac(); decir(`Prepárate, ${nom() || "campeón"}. Empezamos con ${EJ[bl[0].ej].n.toLowerCase()}. ${INFO[bl[0].ej].c[0]}`);
   run = {rut, int, bl, i:-1, quedan:5, prep:5, pausa:false, hecho:0, lock:null};
   $c("cpPausa").hidden = false; $c("cpPausa").textContent = "Pausa"; $c("cpSalta").hidden = false; $c("cpReg").hidden = true;
   $c("cpVoz").setAttribute("aria-pressed", pref("voz", true)); $c("cpSon").setAttribute("aria-pressed", pref("sonido", true));
   try{ run.lock = await navigator.wakeLock?.request("screen"); }catch(_){}
-  el.hidden = false; el.classList.remove("done","rest","fin"); el.classList.add("prep"); document.body.style.overflow = "hidden"; mv(el,[{opacity:0},{opacity:1}],{duration:220});
-  segmentos(); pintaPrep();
-  const cv = el.querySelector(".cp-3d"), fig = el.querySelector(".fig");
-  cargar3D(cv).then(c => { if(!run) return; el.classList.toggle("tres", !!c); if(c) c.setEjercicio(bl[0].ej, {preview:true}); else animarFigura(fig, bl[0].ej); });
-  animarFigura(fig, bl[0].ej);
-  run.tick = setInterval(tick, 1000);
-}
-function pintaPrep(){
-  const el = $c("casaPlay"), b = run.bl[0];
+  el.hidden = false; el.classList.remove("done","rest","fin","pausa"); el.classList.add("prep"); document.body.style.overflow = "hidden"; mv(el,[{opacity:0},{opacity:1}],{duration:220});
+  const b = bl[0];
+  el.querySelector(".cp-ronda").textContent = `${rut.n} · ${INT[int].n}`;
+  el.querySelector(".cp-cnt").textContent = "Primer ejercicio";
   el.querySelector(".cp-n").textContent = EJ[b.ej].n;
-  el.querySelector(".cp-tip").textContent = EJ[b.ej].tip;
-  el.querySelector(".cp-musc").textContent = "Prepárate";
-  el.querySelector(".cp-cnt").textContent = `${run.rut.n} · ${INT[run.int].n}`;
-  el.querySelector(".cp-reto").textContent = "";
-  reloj();
+  el.querySelector(".cp-musc").textContent = INFO[b.ej].m;
+  claves(b.ej); pintaSig(null);
+  run.vista = b.ej; mostrarEj(b.ej, true);
+  reloj(); run.tick = setInterval(tick, 1000);
 }
 function pintaBloque(){
   const b = run.bl[run.i], e = EJ[b.ej], el = $c("casaPlay"), trab = b.ej !== "descanso", ver = trab ? b.ej : (b.sig || "descanso");
   el.classList.remove("prep","fin"); el.classList.toggle("rest", !trab);
-  el.querySelector(".cp-n").textContent = trab ? e.n : "Descanso";
-  el.querySelector(".cp-tip").textContent = trab ? e.tip : `Sigue: ${EJ[b.sig]?.n || "fin"}`;
-  el.querySelector(".cp-reto").textContent = "";
-  const info = c3d?.info(ver); el.querySelector(".cp-musc").textContent = trab ? (info?.txt || "") : "Lo que viene";
-  if(c3d) c3d.setEjercicio(ver, {preview:!trab}); else animarFigura(el.querySelector(".fig"), ver);
-  el.querySelector(".fig").classList.toggle("prev", !trab);
-  const tr = run.bl.filter(x=>x.ej!=="descanso").length, n = run.bl.slice(0, run.i+1).filter(x=>x.ej!=="descanso").length;
-  el.querySelector(".cp-cnt").textContent = trab ? `${n} de ${tr}` : `Descanso · ${n} de ${tr}`;
+  const ref = trab ? b : run.bl[run.i+1] || b, L = run.rut.ej.length;
+  el.querySelector(".cp-ronda").textContent = ref.R > 1 ? `Ronda ${ref.r || 1} de ${ref.R}` : run.rut.n;
+  el.querySelector(".cp-cnt").textContent = trab ? `Ejercicio ${b.p} de ${Math.min(L, run.bl.filter(x=>x.r===b.r).length)}` : "Descanso · lo que viene";
+  el.querySelector(".cp-n").textContent = trab ? e.n : EJ[b.sig]?.n || "Último esfuerzo";
+  el.querySelector(".cp-musc").textContent = INFO[ver]?.m || "";
+  claves(ver); pintaSig(trab ? siguienteTrab() : null);
+  run.vista = ver; mostrarEj(ver, !trab);
   reloj();
   mv(el.querySelector(".cp-n"),[{opacity:0, transform:"translateY(10px) scale(.97)"},{opacity:1, transform:"none"}],{duration:320, easing:"cubic-bezier(.23,1,.32,1)"});
-  if(trab){ SFX.go(); decir(FRASES.empieza(nom()) + e.n + "."); }
+  if(trab){ SFX.go(); decir(FRASES.empieza(nom()) + e.n + ". " + (INFO[b.ej]?.c[0] || "")); }
   else { SFX.pausa(); decir(FRASES.descanso(nom(), (EJ[b.sig]?.n || "el final").toLowerCase())); }
 }
 function reloj(){
   const el = $c("casaPlay"), tot = run.i < 0 ? run.prep : run.bl[run.i].s;
-  const t = el.querySelector(".cp-t"); t.textContent = run.quedan;
+  el.querySelector(".cp-t").textContent = run.quedan;
   el.querySelector(".cp-ring").style.strokeDasharray = `${(run.quedan/tot*100).toFixed(1)} 100`;
-  if(run.i >= 0) pintaSeg();
+  pintaTop();
 }
 function golpe(n){
   const g = $c("casaPlay").querySelector(".cp-big"); g.textContent = n;
   mv(g,[{opacity:0, transform:"scale(1.6)"},{opacity:1, transform:"scale(1)", offset:.25},{opacity:0, transform:"scale(.8)"}],{duration:900, easing:"cubic-bezier(.23,1,.32,1)"});
 }
+function aviso(t){ const p = $c("casaPlay").querySelector(".cp-clave"); p.textContent = t; p.classList.add("reto"); setTimeout(()=>p.classList.remove("reto"), 4000); mv(p,[{opacity:0, transform:"scale(.96)"},{opacity:1, transform:"none"}],{duration:260, easing:E.pop}); }
 function tick(){
   if(!run || run.pausa || run.fin) return;
   run.quedan--;
-  if(run.i < 0){ // cuenta de preparación
+  if(run.i < 0){
     if(run.quedan <= 3 && run.quedan > 0){ SFX.cuenta(); golpe(run.quedan); }
     if(run.quedan <= 0){ run.i = 0; run.quedan = run.bl[0].s; golpe("¡YA!"); pintaBloque(); return; }
     return reloj();
   }
   const b = run.bl[run.i], trab = b.ej !== "descanso", el = $c("casaPlay");
   if(trab){ run.hecho++;
-    if(run.quedan === Math.floor(b.s/2) && b.s >= 20){ SFX.mitad(); decir(FRASES.mitad(nom()));
-      const lista = run.int==="fuerte" && Math.random()<.5 ? RETOS_FUERTE : RETOS, r = el.querySelector(".cp-reto"); r.textContent = al(lista); mv(r,[{opacity:0, transform:"scale(.96)"},{opacity:1, transform:"none"}],{duration:260, easing:E.pop}); }
+    if(run.quedan === Math.floor(b.s/2) && b.s >= 20){ SFX.mitad(); decir(FRASES.mitad(nom())); aviso(al(run.int==="fuerte" && Math.random()<.5 ? RETOS_FUERTE : RETOS)); }
     if(run.quedan === 10 && b.s > 14){ SFX.diez(); decir(FRASES.diez(nom())); el.classList.add("fin"); }
   } else if(run.quedan === 3 && b.s > 5) decir("Listo…", {cortar:false});
   if(run.quedan <= 3 && run.quedan > 0){ SFX.cuenta(); golpe(run.quedan); }
@@ -248,22 +283,23 @@ function confeti(){
     const dx = (Math.random()-.5)*360, dy = -180 - Math.random()*260, r = Math.random()*720;
     p.animate([{transform:"translate(0,0) rotate(0)", opacity:1},{transform:`translate(${dx}px,${dy}px) rotate(${r/2}deg)`, opacity:1, offset:.45},{transform:`translate(${dx*1.3}px,${dy+520}px) rotate(${r}deg)`, opacity:0}],{duration:2200 + Math.random()*800, easing:"cubic-bezier(.2,.7,.4,1)"}).finished.then(()=>p.remove()); }
 }
-function cerrarPlay(){ clearInterval(run?.tick); cancelAnimationFrame(anim); try{ speechSynthesis.cancel(); }catch(_){} try{ run?.lock?.release(); }catch(_){} run = null;
+function cerrarPlay(){ clearInterval(run?.tick); clearInterval(flip); clearInterval(claveT); cancelAnimationFrame(anim); try{ speechSynthesis.cancel(); }catch(_){} try{ run?.lock?.release(); }catch(_){} run = null;
   const el = $c("casaPlay"); mv(el,[{opacity:1},{opacity:0}],{duration:200}).finished.then(()=>{ el.hidden = true; el.getAnimations({subtree:true}).forEach(a=>a.cancel()); document.body.style.overflow = ""; }); }
 function terminar(completa){
   if(!run || run.fin) return; run.fin = true;
   const min = Math.round(run.hecho/60), rut = run.rut, n = run.bl.slice(0, Math.max(0, run.i)).filter(x=>x.ej!=="descanso").length;
-  clearInterval(run.tick); cancelAnimationFrame(anim);
+  clearInterval(run.tick); clearInterval(claveT);
   if(completa){ try{ const k = "famCasa_" + (F().myId||"x"); localStorage.setItem(k, String((+localStorage.getItem(k)||0) + 1)); }catch(_){} }
   const el = $c("casaPlay"); el.classList.remove("rest","fin","prep"); el.classList.add("done");
+  el.querySelector(".cp-ronda").textContent = `${rut.n} · ${INT[run.int].n}`;
+  el.querySelector(".cp-left").textContent = completa ? "0:00" : mmss(restante());
+  el.querySelector(".cp-cnt").textContent = completa ? `${rut.min} minutos · ${n} ejercicios` : `${min} min de trabajo · ${n} ejercicios`;
   el.querySelector(".cp-n").textContent = completa ? `¡Rutina completa${nom() ? ", " + nom() : ""}!` : "Rutina terminada";
-  el.querySelector(".cp-tip").textContent = completa ? `${rut.n}: ${rut.min} minutos, ${n} ejercicios. Si tu reloj marca 175 kcal o más, cuenta para el club.` : `Hiciste ${min} minutos de trabajo y ${n} ejercicios.`;
   el.querySelector(".cp-musc").textContent = completa ? "Hecho" : "Parcial";
-  el.querySelector(".cp-cnt").textContent = `${rut.n} · ${INT[run.int].n}`;
-  el.querySelector(".cp-reto").textContent = completa ? "Saca la foto del reloj ahora, antes de cerrar el entreno." : "";
+  el.querySelector(".cp-clave").textContent = completa ? "Saca la foto del reloj ahora. Con 175 kcal o más, cuenta para el club." : "Si tu reloj marca 175 kcal o más, igual cuenta.";
   el.querySelector(".cp-t").textContent = "✓"; el.querySelector(".cp-ring").style.strokeDasharray = "100 100";
-  el.querySelectorAll(".cp-seg b").forEach(s => s.style.width = completa ? "100%" : s.style.width);
-  if(c3d) c3d.setEjercicio("jacks"); 
+  if(completa) el.querySelector(".cp-bar i").style.width = "100%";
+  pintaSig(null);
   $c("cpPausa").hidden = true; $c("cpSalta").hidden = true; $c("cpReg").hidden = false;
   if(completa){ SFX.fin(); confeti(); decir(FRASES.fin(nom())); }
 }
@@ -306,7 +342,7 @@ let casaInt = "medio";
 function vCasa(){
   let n = 0; try{ n = +localStorage.getItem("famCasa_" + (F().myId||"x")) || 0; }catch(_){}
   return `<div class="co-int" role="group" aria-label="Intensidad">${Object.entries(INT).map(([k,v])=>`<button type="button" data-int="${k}" aria-pressed="${k===casaInt}">${v.n}<small>${v.w}s / ${v.r}s</small></button>`).join("")}</div>
-    ${RUTINAS.map(r=>`<div class="co-card co-rut"><div class="co-mini">${figuraSVG()}</div><div><span class="co-k">${r.min} min</span><b>${r.n}</b><p>${r.d}</p><button class="btn gold press" type="button" data-rut="${r.id}">Empezar</button></div></div>`).join("")}
+    ${RUTINAS.map(r=>`<div class="co-card co-rut"><div class="co-mini"><img alt="" loading="lazy" src="${img(r.ej[2], "b")}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'co-fb',innerHTML:window.__figSVG}))"></div><div><span class="co-k">${r.min} min</span><b>${r.n}</b><p>${r.d}</p><div class="co-tira">${[...new Set(r.ej)].map(e=>`<span>${EJ[e].n}</span>`).join("")}</div><button class="btn gold press" type="button" data-rut="${r.id}">Empezar</button></div></div>`).join("")}
     <p class="note">Rutinas completas: ${n}. Para que cuente en el club: 175 kcal en tu reloj y tus dos fotos, sin importar el tiempo.</p>`;
 }
 function vChat(){
@@ -319,7 +355,7 @@ function pintar(){
   const body = $c("coBody");
   body.innerHTML = ({hoy:vHoy, planes:vPlanes, casa:vCasa, chat:vChat})[pesta]();
   document.querySelectorAll("#coTabs [data-cot]").forEach(b=>b.setAttribute("aria-selected", b.dataset.cot===pesta));
-  if(pesta==="casa") body.querySelectorAll(".co-mini .fig").forEach((f,i)=>animarMini(f, RUTINAS[i].ej[1]));
+  if(pesta==="casa") body.querySelectorAll(".co-mini .fig").forEach((f,i)=>animarMini(f, RUTINAS[i].ej[2]));
   if(pesta==="chat"){ const l = $c("coLog"); l.scrollTop = l.scrollHeight; }
   [...body.children].forEach((x,i)=>mv(x,[{opacity:0, transform:"translateY(6px)"},{opacity:1, transform:"none"}],{duration:220, delay:Math.min(i,6)*30}));
 }
