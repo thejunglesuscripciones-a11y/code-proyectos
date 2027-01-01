@@ -106,65 +106,166 @@ function animarFigura(svg, ej){
 }
 
 /* ---------- reproductor de rutina ---------- */
-let run = null, audio = null;
-function bip(f = 880, d = .09){ try{ audio = audio || new (window.AudioContext || window.webkitAudioContext)(); const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = f; g.gain.value = .06; o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + d); }catch(_){} }
+// Coach 3D (three.js + mannequin.js) cargado solo al empezar. Si el teléfono no tiene WebGL, queda la figura de líneas.
+let run = null, c3d = null, c3dCarga = null;
+function cargar3D(canvas){
+  if(c3d) return Promise.resolve(c3d);
+  if(!c3dCarga) c3dCarga = import("/coach3d.js?v=" + (window.FAM_V || "1")).then(m => (c3d = m.crearCoach3D(canvas))).catch(e => { console.warn("coach3d", e); c3dCarga = null; return null; });
+  return c3dCarga;
+}
+
+/* Sonido: WebAudio con envolventes (nada de pitidos planos) */
+let audio = null;
+const pref = (k, d) => { try{ const v = localStorage.getItem("famCoach_" + k); return v === null ? d : v === "1"; }catch(_){ return d; } };
+const setPref = (k, v) => { try{ localStorage.setItem("famCoach_" + k, v ? "1" : "0"); }catch(_){} };
+function ac(){ try{ audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if(audio.state === "suspended") audio.resume(); return audio; }catch(_){ return null; } }
+function tono(f, d = .12, {tipo = "sine", vol = .12, en = 0, baja = 0} = {}){
+  const a = ac(); if(!a || !pref("sonido", true)) return;
+  const t = a.currentTime + en, o = a.createOscillator(), g = a.createGain();
+  o.type = tipo; o.frequency.setValueAtTime(f, t); if(baja) o.frequency.exponentialRampToValueAtTime(baja, t + d);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + d + .02);
+}
+const SFX = {
+  tick:  () => tono(1500, .03, {vol:.03}),
+  cuenta:() => { tono(880, .16, {tipo:"triangle", vol:.16}); tono(1760, .08, {vol:.04}); },
+  go:    () => { [523, 659, 784, 1047].forEach((f,i) => tono(f, .28, {tipo:"triangle", vol:.12, en:i*.06})); tono(90, .25, {vol:.25, baja:45}); },
+  pausa: () => { tono(784, .22, {tipo:"sine", vol:.1}); tono(523, .34, {tipo:"sine", vol:.1, en:.14}); },
+  mitad: () => { tono(1175, .1, {tipo:"triangle", vol:.08}); tono(1568, .14, {tipo:"triangle", vol:.08, en:.09}); },
+  diez:  () => { tono(660, .09, {tipo:"square", vol:.05}); tono(660, .09, {tipo:"square", vol:.05, en:.14}); },
+  fin:   () => { [523, 659, 784, 1047, 1319].forEach((f,i) => tono(f, .5, {tipo:"triangle", vol:.11, en:i*.11})); [1047,1319,1568].forEach(f => tono(f, 1.1, {vol:.06, en:.6})); }
+};
+
+/* Voz del coach con el nombre de cada socio */
+let vozEs = null;
+function elegirVoz(){
+  const vs = speechSynthesis.getVoices().filter(v => /^es/i.test(v.lang)); if(!vs.length) return null;
+  const rank = v => (/(419|MX|US|PE|CO|AR|CL)/i.test(v.lang) ? 4 : 0) + (/google|paulina|m[oó]nica|helena|sabina|premium|enhanced|natural/i.test(v.name) ? 3 : 0) + (v.localService ? 1 : 0);
+  return vs.sort((a,b) => rank(b) - rank(a))[0];
+}
+try{ speechSynthesis.onvoiceschanged = () => { vozEs = elegirVoz(); }; vozEs = elegirVoz(); }catch(_){}
+function decir(t, {cortar = true} = {}){
+  if(!pref("voz", true) || !("speechSynthesis" in window)) return;
+  try{ if(cortar) speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = vozEs?.lang || "es-419"; if(vozEs) u.voice = vozEs; u.rate = 1.06; u.pitch = 1.02; u.volume = 1; speechSynthesis.speak(u); }catch(_){}
+}
+const nom = () => (yo()?.apodo || "").split(" ")[0];
+const al = a => a[Math.floor(Math.random()*a.length)];
+const FRASES = {
+  empieza: n => al([`¡Vamos ${n}! `, `¡Dale ${n}! `, `¡Con todo ${n}! `, "¡Arrancamos! "]),
+  mitad:   n => al([`Mitad, ${n}. Mantén la forma.`, `Vas a la mitad. Sigue así, ${n}.`, "Mitad. Respira y sigue.", `Bien ${n}, ya es la mitad.`]),
+  diez:    n => al([`¡Faltan diez segundos, ${n}!`, `Diez segundos, ${n}. ¡Aprieta!`, `¡Últimos diez, ${n}! No pares.`]),
+  descanso:(n, s) => al([`Descansa. Sigue ${s}.`, `Bien hecho, ${n}. Ahora ${s}.`, `Respira. Lo que viene: ${s}.`]),
+  fin:     n => `¡Rutina completa, ${n}! Eres una máquina. Saca la foto del reloj.`
+};
+
 function armar(rut, int){
   const I = INT[int], total = rut.min*60, bloques = [];
   let t = 0, k = 0;
   while(t < total){ const ej = rut.ej[k % rut.ej.length]; bloques.push({ej, s:I.w}); t += I.w; if(t >= total) break; bloques.push({ej:"descanso", s:Math.min(I.r, total - t), sig:rut.ej[(k+1) % rut.ej.length]}); t += I.r; k++; }
   return bloques;
 }
+function segmentos(){
+  const el = $c("casaPlay").querySelector(".cp-seg"), tr = run.bl.filter(b => b.ej !== "descanso");
+  el.innerHTML = tr.map(() => "<i><b></b></i>").join("");
+}
+function pintaSeg(){
+  const segs = $c("casaPlay").querySelectorAll(".cp-seg b"); let n = -1;
+  run.bl.forEach((b, i) => { if(b.ej === "descanso") return; n++; const s = segs[n]; if(!s) return;
+    s.style.width = i < run.i ? "100%" : i === run.i ? ((1 - run.quedan/b.s)*100).toFixed(1) + "%" : (i === run.i + 1 && run.bl[run.i].ej === "descanso" ? "0%" : "0%"); });
+}
 async function empezar(rid, int){
   const rut = RUTINAS.find(r=>r.id===rid); if(!rut) return;
   const bl = armar(rut, int), el = $c("casaPlay");
-  run = {rut, int, bl, i:0, quedan:bl[0].s, pausa:false, hecho:0, lock:null};
+  ac(); decir(`Prepárate, ${nom() || "campeón"}. Empezamos con ${EJ[bl[0].ej].n.toLowerCase()}.`);
+  run = {rut, int, bl, i:-1, quedan:5, prep:5, pausa:false, hecho:0, lock:null};
   $c("cpPausa").hidden = false; $c("cpPausa").textContent = "Pausa"; $c("cpSalta").hidden = false; $c("cpReg").hidden = true;
+  $c("cpVoz").setAttribute("aria-pressed", pref("voz", true)); $c("cpSon").setAttribute("aria-pressed", pref("sonido", true));
   try{ run.lock = await navigator.wakeLock?.request("screen"); }catch(_){}
-  el.hidden = false; document.body.style.overflow = "hidden"; mv(el,[{opacity:0},{opacity:1}],{duration:220});
-  bip(660,.05); pintaBloque(); run.tick = setInterval(tick, 1000);
+  el.hidden = false; el.classList.remove("done","rest","fin"); el.classList.add("prep"); document.body.style.overflow = "hidden"; mv(el,[{opacity:0},{opacity:1}],{duration:220});
+  segmentos(); pintaPrep();
+  const cv = el.querySelector(".cp-3d"), fig = el.querySelector(".fig");
+  cargar3D(cv).then(c => { if(!run) return; el.classList.toggle("tres", !!c); if(c) c.setEjercicio(bl[0].ej, {preview:true}); else animarFigura(fig, bl[0].ej); });
+  animarFigura(fig, bl[0].ej);
+  run.tick = setInterval(tick, 1000);
+}
+function pintaPrep(){
+  const el = $c("casaPlay"), b = run.bl[0];
+  el.querySelector(".cp-n").textContent = EJ[b.ej].n;
+  el.querySelector(".cp-tip").textContent = EJ[b.ej].tip;
+  el.querySelector(".cp-musc").textContent = "Prepárate";
+  el.querySelector(".cp-cnt").textContent = `${run.rut.n} · ${INT[run.int].n}`;
+  el.querySelector(".cp-reto").textContent = "";
+  reloj();
 }
 function pintaBloque(){
-  const b = run.bl[run.i], e = EJ[b.ej], el = $c("casaPlay"), trab = b.ej !== "descanso";
-  el.classList.toggle("rest", !trab);
+  const b = run.bl[run.i], e = EJ[b.ej], el = $c("casaPlay"), trab = b.ej !== "descanso", ver = trab ? b.ej : (b.sig || "descanso");
+  el.classList.remove("prep","fin"); el.classList.toggle("rest", !trab);
   el.querySelector(".cp-n").textContent = trab ? e.n : "Descanso";
   el.querySelector(".cp-tip").textContent = trab ? e.tip : `Sigue: ${EJ[b.sig]?.n || "fin"}`;
   el.querySelector(".cp-reto").textContent = "";
-  const fig = el.querySelector(".fig"); animarFigura(fig, trab ? b.ej : (b.sig || "descanso"));
-  if(!trab) fig.classList.add("prev"); else fig.classList.remove("prev");
-  const hechos = run.bl.slice(0, run.i).reduce((t,x)=>t+x.s, 0), tot = run.bl.reduce((t,x)=>t+x.s, 0);
-  el.querySelector(".cp-bar i").style.width = (hechos/tot*100) + "%";
-  el.querySelector(".cp-cnt").textContent = `${run.bl.slice(0, run.i+1).filter(x=>x.ej!=="descanso").length} de ${run.bl.filter(x=>x.ej!=="descanso").length}`;
+  const info = c3d?.info(ver); el.querySelector(".cp-musc").textContent = trab ? (info?.txt || "") : "Lo que viene";
+  if(c3d) c3d.setEjercicio(ver, {preview:!trab}); else animarFigura(el.querySelector(".fig"), ver);
+  el.querySelector(".fig").classList.toggle("prev", !trab);
+  const tr = run.bl.filter(x=>x.ej!=="descanso").length, n = run.bl.slice(0, run.i+1).filter(x=>x.ej!=="descanso").length;
+  el.querySelector(".cp-cnt").textContent = trab ? `${n} de ${tr}` : `Descanso · ${n} de ${tr}`;
   reloj();
-  mv(el.querySelector(".cp-n"),[{opacity:0, transform:"translateY(8px)"},{opacity:1, transform:"none"}],{duration:260});
+  mv(el.querySelector(".cp-n"),[{opacity:0, transform:"translateY(10px) scale(.97)"},{opacity:1, transform:"none"}],{duration:320, easing:"cubic-bezier(.23,1,.32,1)"});
+  if(trab){ SFX.go(); decir(FRASES.empieza(nom()) + e.n + "."); }
+  else { SFX.pausa(); decir(FRASES.descanso(nom(), (EJ[b.sig]?.n || "el final").toLowerCase())); }
 }
 function reloj(){
-  const b = run.bl[run.i], el = $c("casaPlay");
-  el.querySelector(".cp-t").textContent = run.quedan;
-  el.querySelector(".cp-ring").style.strokeDasharray = `${(run.quedan/b.s*100).toFixed(1)} 100`;
+  const el = $c("casaPlay"), tot = run.i < 0 ? run.prep : run.bl[run.i].s;
+  const t = el.querySelector(".cp-t"); t.textContent = run.quedan;
+  el.querySelector(".cp-ring").style.strokeDasharray = `${(run.quedan/tot*100).toFixed(1)} 100`;
+  if(run.i >= 0) pintaSeg();
+}
+function golpe(n){
+  const g = $c("casaPlay").querySelector(".cp-big"); g.textContent = n;
+  mv(g,[{opacity:0, transform:"scale(1.6)"},{opacity:1, transform:"scale(1)", offset:.25},{opacity:0, transform:"scale(.8)"}],{duration:900, easing:"cubic-bezier(.23,1,.32,1)"});
 }
 function tick(){
-  if(!run || run.pausa) return;
-  run.quedan--; const b = run.bl[run.i];
-  if(b.ej !== "descanso"){ run.hecho++;
-    if(run.quedan === Math.floor(b.s/2)){ const lista = run.int==="fuerte" && Math.random()<.5 ? RETOS_FUERTE : RETOS; const r = $c("casaPlay").querySelector(".cp-reto"); r.textContent = lista[Math.floor(Math.random()*lista.length)]; mv(r,[{opacity:0, transform:"scale(.96)"},{opacity:1, transform:"none"}],{duration:260, easing:E.pop}); } }
-  if(run.quedan <= 3 && run.quedan > 0) bip(run.quedan===1?990:770);
-  if(run.quedan <= 0){ run.i++; if(run.i >= run.bl.length) return terminar(true); run.quedan = run.bl[run.i].s; bip(1180,.14); pintaBloque(); return; }
+  if(!run || run.pausa || run.fin) return;
+  run.quedan--;
+  if(run.i < 0){ // cuenta de preparación
+    if(run.quedan <= 3 && run.quedan > 0){ SFX.cuenta(); golpe(run.quedan); }
+    if(run.quedan <= 0){ run.i = 0; run.quedan = run.bl[0].s; golpe("¡YA!"); pintaBloque(); return; }
+    return reloj();
+  }
+  const b = run.bl[run.i], trab = b.ej !== "descanso", el = $c("casaPlay");
+  if(trab){ run.hecho++;
+    if(run.quedan === Math.floor(b.s/2) && b.s >= 20){ SFX.mitad(); decir(FRASES.mitad(nom()));
+      const lista = run.int==="fuerte" && Math.random()<.5 ? RETOS_FUERTE : RETOS, r = el.querySelector(".cp-reto"); r.textContent = al(lista); mv(r,[{opacity:0, transform:"scale(.96)"},{opacity:1, transform:"none"}],{duration:260, easing:E.pop}); }
+    if(run.quedan === 10 && b.s > 14){ SFX.diez(); decir(FRASES.diez(nom())); el.classList.add("fin"); }
+  } else if(run.quedan === 3 && b.s > 5) decir("Listo…", {cortar:false});
+  if(run.quedan <= 3 && run.quedan > 0){ SFX.cuenta(); golpe(run.quedan); }
+  else if(trab && run.quedan > 10) SFX.tick();
+  if(run.quedan <= 0){ run.i++; if(run.i >= run.bl.length) return terminar(true); run.quedan = run.bl[run.i].s; pintaBloque(); return; }
   reloj();
 }
-function cerrarPlay(){ clearInterval(run?.tick); cancelAnimationFrame(anim); try{ run?.lock?.release(); }catch(_){}
+function confeti(){
+  if(RM) return; const el = $c("casaPlay"), cols = ["#C9A24E","#F6D98E","#fff","#8a6d2b"];
+  for(let i = 0; i < 46; i++){ const p = document.createElement("i"); p.className = "cp-conf"; p.style.background = cols[i%4]; p.style.left = (50 + (Math.random()-.5)*20) + "%"; el.appendChild(p);
+    const dx = (Math.random()-.5)*360, dy = -180 - Math.random()*260, r = Math.random()*720;
+    p.animate([{transform:"translate(0,0) rotate(0)", opacity:1},{transform:`translate(${dx}px,${dy}px) rotate(${r/2}deg)`, opacity:1, offset:.45},{transform:`translate(${dx*1.3}px,${dy+520}px) rotate(${r}deg)`, opacity:0}],{duration:2200 + Math.random()*800, easing:"cubic-bezier(.2,.7,.4,1)"}).finished.then(()=>p.remove()); }
+}
+function cerrarPlay(){ clearInterval(run?.tick); cancelAnimationFrame(anim); try{ speechSynthesis.cancel(); }catch(_){} try{ run?.lock?.release(); }catch(_){} run = null;
   const el = $c("casaPlay"); mv(el,[{opacity:1},{opacity:0}],{duration:200}).finished.then(()=>{ el.hidden = true; el.getAnimations({subtree:true}).forEach(a=>a.cancel()); document.body.style.overflow = ""; }); }
 function terminar(completa){
-  const min = Math.round(run.hecho/60), rut = run.rut;
+  if(!run || run.fin) return; run.fin = true;
+  const min = Math.round(run.hecho/60), rut = run.rut, n = run.bl.slice(0, Math.max(0, run.i)).filter(x=>x.ej!=="descanso").length;
   clearInterval(run.tick); cancelAnimationFrame(anim);
   if(completa){ try{ const k = "famCasa_" + (F().myId||"x"); localStorage.setItem(k, String((+localStorage.getItem(k)||0) + 1)); }catch(_){} }
-  const el = $c("casaPlay"); el.classList.remove("rest");
-  el.querySelector(".cp-n").textContent = completa ? "¡Rutina completa!" : "Rutina terminada";
-  el.querySelector(".cp-tip").textContent = completa ? `${rut.n}: ${rut.min} minutos. Si tu reloj marca 175 kcal o más, cuenta para el club.` : `Hiciste ${min} minutos de trabajo.`;
+  const el = $c("casaPlay"); el.classList.remove("rest","fin","prep"); el.classList.add("done");
+  el.querySelector(".cp-n").textContent = completa ? `¡Rutina completa${nom() ? ", " + nom() : ""}!` : "Rutina terminada";
+  el.querySelector(".cp-tip").textContent = completa ? `${rut.n}: ${rut.min} minutos, ${n} ejercicios. Si tu reloj marca 175 kcal o más, cuenta para el club.` : `Hiciste ${min} minutos de trabajo y ${n} ejercicios.`;
+  el.querySelector(".cp-musc").textContent = completa ? "Hecho" : "Parcial";
+  el.querySelector(".cp-cnt").textContent = `${rut.n} · ${INT[run.int].n}`;
   el.querySelector(".cp-reto").textContent = completa ? "Saca la foto del reloj ahora, antes de cerrar el entreno." : "";
   el.querySelector(".cp-t").textContent = "✓"; el.querySelector(".cp-ring").style.strokeDasharray = "100 100";
-  el.querySelector(".cp-bar i").style.width = "100%";
+  el.querySelectorAll(".cp-seg b").forEach(s => s.style.width = completa ? "100%" : s.style.width);
+  if(c3d) c3d.setEjercicio("jacks"); 
   $c("cpPausa").hidden = true; $c("cpSalta").hidden = true; $c("cpReg").hidden = false;
-  if(completa){ bip(880,.1); setTimeout(()=>bip(1320,.18), 140); }
+  if(completa){ SFX.fin(); confeti(); decir(FRASES.fin(nom())); }
 }
 
 /* ---------- panel del coach ---------- */
@@ -266,10 +367,11 @@ document.addEventListener("click", async e=>{
   const pl = t.closest("[data-plan]"); if(pl){ const hoy = weekStart(Date.now()), dia = (new Date().getDay()+6)%7; guardarPlan({id:pl.dataset.plan, inicio: dia <= 1 ? hoy : hoy + 7*DIA}); pintar(); toast(`${plan(pl.dataset.plan).n} listo. ${dia<=1?"Empieza esta semana.":"Empieza el lunes."}`); return; }
   if(t.closest("#coDejar")){ guardarPlan(null); pintar(); return; }
   const it = t.closest("[data-int]"); if(it){ casaInt = it.dataset.int; pintar(); return; }
-  const ru = t.closest("[data-rut]"); if(ru){ cerrarHoja($c("coach"), ()=>empezar(ru.dataset.rut, casaInt)); return; }
+  const ru = t.closest("[data-rut]"); if(ru){ ac(); try{ speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(" ")); }catch(_){} cerrarHoja($c("coach"), ()=>empezar(ru.dataset.rut, casaInt)); return; }
   const sg = t.closest("[data-sug]"); if(sg){ enviar(sg.dataset.sug); return; }
-  if(t.closest("#cpPausa")){ run.pausa = !run.pausa; $c("cpPausa").textContent = run.pausa ? "Seguir" : "Pausa"; return; }
-  if(t.closest("#cpSalta")){ run.i++; if(run.i >= run.bl.length) return terminar(true); run.quedan = run.bl[run.i].s; pintaBloque(); return; }
+  if(t.closest("#cpPausa")){ if(!run || run.fin) return; run.pausa = !run.pausa; $c("cpPausa").textContent = run.pausa ? "Seguir" : "Pausa"; $c("casaPlay").classList.toggle("pausa", run.pausa); if(run.pausa){ try{ speechSynthesis.cancel(); }catch(_){} } else decir(`Seguimos, ${nom()}.`); return; }
+  const tg = t.closest("#cpVoz,#cpSon"); if(tg){ const k = tg.id === "cpVoz" ? "voz" : "sonido", v = !pref(k, true); setPref(k, v); tg.setAttribute("aria-pressed", v); if(k === "voz" && !v){ try{ speechSynthesis.cancel(); }catch(_){} } return; }
+  if(t.closest("#cpSalta")){ if(!run || run.fin) return; run.i++; if(run.i >= run.bl.length) return terminar(true); run.quedan = run.bl[run.i].s; pintaBloque(); return; }
   if(t.closest("#cpX")){ if(run && $c("cpReg").hidden && run.hecho > 60) return terminar(false); cerrarPlay(); return; }
   if(t.closest("#cpReg")){ window.famMarcarGuiado && window.famMarcarGuiado(run?.rut?.id || "casa"); cerrarPlay(); setTimeout(()=>{ abrirReg(); const chip = document.querySelector('#tipoChips [data-tipo="casa"]'); chip && chip.click(); }, 250); return; }
 });
